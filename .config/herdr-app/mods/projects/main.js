@@ -269,8 +269,8 @@ export default class Projects extends View {
     await this.fetchFavicons(cx);
   }
 
-  // A favicon URL can name an image or a site. For a site, the page's own
-  // <link rel="icon"> tags are tried first, then /favicon.ico.
+  // A favicon URL can name an image or a site. For a site, the icons are tried
+  // in iconCandidates' order, or /favicon.ico alone when the page can't be read.
   async fetchFavicons(cx) {
     // image() resolves against the app folder, so favicons live under it.
     const dir = `${appHome()}/${FAVICON_DIR}`;
@@ -300,9 +300,8 @@ export default class Projects extends View {
     if (imageExt(url)) candidates = [url];
     else {
       const page = `${dir}/${base}.html`;
-      if ((await curl(url, page)).code === 0) candidates = iconCandidates(await readTextFile(page).catch(() => ""), url);
+      candidates = (await curl(url, page)).code === 0 ? iconCandidates(await readTextFile(page).catch(() => ""), url) : [faviconSource(url)];
       await exec("rm", ["-f", page]);
-      candidates.push(faviconSource(url));
     }
     for (const src of candidates) {
       const tmp = `${dir}/${base}.download`;
@@ -710,7 +709,7 @@ export default class Projects extends View {
     const count = items.length + (p.create ? 1 : 0);
     this.at = Math.min(this.at, Math.max(0, count - 1));
     const shown = Math.min(Math.max(items.length, 1), PICKER_ROWS);
-    return v_flex().id("project-picker").track_focus(this.handle).size_full().min_h(0).pt(MENU.pad).px(MENU.pad).pb(MENU.gap).bg(t.popover).text_size(12.8)
+    return v_flex().id("project-picker").track_focus(this.handle).size_full().justify_center().min_h(0).p(MENU.pad).bg(t.popover).text_size(12.8)
       .on_key_down((e, cx) => {
         if (e.key === "down") this.at = (this.at + 1) % count;
         else if (e.key === "up") this.at = (this.at + count - 1) % count;

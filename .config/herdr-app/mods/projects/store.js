@@ -174,9 +174,12 @@ export function faviconBase(url) {
 // The image extension of a URL, if its path names one.
 export const imageExt = (url) => IMAGE_RE.exec(String(url ?? "").replace(/[?#].*$/, ""))?.[1]?.toLowerCase().replace("jpeg", "jpg") ?? null;
 
-// Icons a page declares in its <link rel="...icon..."> tags, best first:
-// apple-touch-icon (large PNG), then PNG or SVG icons, then the rest. Each
-// href is made absolute against the page URL.
+// The icons to try for a page, best first: the SVG, then PNG icons its
+// <link rel="...icon..."> tags declare, then its other declared icons, then the
+// site's /favicon.ico, and its apple-touch-icon last. A touch icon is large but
+// opaque (iOS fills transparency with black, so sites bake in a background),
+// which draws as a square on the sidebar. Each href is made absolute against
+// the page URL.
 export function iconCandidates(html, pageUrl) {
   const page = /^(https?:)\/\/([^/?#\s]+)([^?#\s]*)/i.exec(String(pageUrl ?? "").trim());
   if (!page) return [];
@@ -195,9 +198,10 @@ export function iconCandidates(html, pageUrl) {
       : `${scheme}//${host}${dir}${href}`;
     if (!abs) continue;
     const ext = imageExt(abs);
-    const rank = rel.includes("apple-touch-icon") ? 0 : ext === "png" || ext === "svg" ? 1 : 2;
+    const rank = rel.includes("apple-touch-icon") ? 4 : ext === "svg" ? 0 : ext === "png" ? 1 : 2;
     found.push({ abs, rank });
   }
+  found.push({ abs: `${scheme}//${host}/favicon.ico`, rank: 3 });
   const seen = new Set();
   return found.sort((a, b) => a.rank - b.rank).map((f) => f.abs).filter((u) => !seen.has(u) && seen.add(u));
 }
