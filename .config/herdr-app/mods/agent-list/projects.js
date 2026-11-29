@@ -212,9 +212,12 @@ export const pickerProjects = (list) => [generalProject(), ...[...liveProjects(l
 export const MENU = Object.freeze({ pad: 5, row: 31, gap: 2, heading: 26, radius: 7 });
 
 export const PICKER_ROWS = 10;
-// The picker's height for this many rows: the top padding, the heading, the rows and the
-// gaps between them, a bottom padding as wide as those gaps, and the 1px border on each side.
-export const pickerHeight = (rows) => MENU.pad + MENU.heading + rows * MENU.row + rows * MENU.gap + 2;
+// The picker's height for this many rows: the padding above and below (as the other
+// menus), the heading, the rows with a gap between each, and the 1px border on each side.
+// At a fractional zoom each row and gap rounds to whole pixels, so it keeps 1px to spare
+// for every three items, as the project menu does.
+export const pickerHeight = (rows) => MENU.pad * 2 + MENU.heading + rows * MENU.row
+  + Math.max(0, rows - 1) * MENU.gap + 2 + Math.ceil((rows + 1) / 3);
 // The picker popup for a tab, sized to its list (it scrolls past ten projects). `create` is the
 // tab's repository when no project has its remote yet; it adds a "New project from this tab" row.
 export function pickerOverlay(tab, list, create = null) {

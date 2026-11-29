@@ -231,7 +231,7 @@ describe("project agent count", () => {
 });
 
 describe("favicon from a site", () => {
-  it("finds a page's icons, apple-touch first, with hrefs made absolute", async () => {
+  it("finds a page's icons, SVG first and the opaque apple-touch one last, with hrefs made absolute", async () => {
     const { iconCandidates } = await import("../mods/projects/store.js");
     const html = `<head>
       <link href="https://cdn.example.com/a/icon.png" rel="shortcut icon" type="image/x-icon"/>
@@ -241,11 +241,15 @@ describe("favicon from a site", () => {
       <link rel="stylesheet" href="/x.css">
       <link rel="icon" href="data:image/png;base64,AAAA"></head>`;
     assert.deepEqual(iconCandidates(html, "https://www.example.com/en/"), [
-      "https://www.example.com/touch.png",
-      "https://cdn.example.com/a/icon.png",
       "https://www.example.com/en/favicon.svg",
+      "https://cdn.example.com/a/icon.png",
+      "https://www.example.com/favicon.ico",
+      "https://www.example.com/touch.png",
     ]);
-    assert.deepEqual(iconCandidates("<link rel=icon href=//cdn.x.io/i.ico>", "http://a.b"), ["http://cdn.x.io/i.ico"]);
+    assert.deepEqual(iconCandidates("<link rel=icon href=//cdn.x.io/i.ico>", "http://a.b"), ["http://cdn.x.io/i.ico", "http://a.b/favicon.ico"]);
+    // A declared favicon.ico comes before an opaque touch icon.
+    assert.deepEqual(iconCandidates('<link rel="icon" href="/favicon.ico" sizes="any"/><link rel="apple-touch-icon" href="/apple-touch-icon.png"/>', "https://example.org"),
+      ["https://example.org/favicon.ico", "https://example.org/apple-touch-icon.png"]);
   });
 
   it("reads an image extension from a URL", async () => {

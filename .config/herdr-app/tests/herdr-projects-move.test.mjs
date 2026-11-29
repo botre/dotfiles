@@ -51,10 +51,10 @@ describe("move to project helpers", () => {
     assert.deepEqual(run("pickerProjects(list).map((p) => p.name)", { list: LIST }), ["Scratch", "One", "Two"]);
     const o = run("pickerOverlay('tb1', list)", { list: LIST });
     assert.deepEqual(o, { mod: "projects", kind: "popup", width: 260, height: o.height, props: { picker: "tb1" } });
-    // Top padding, heading, rows with a gap after each (the last is the bottom padding), border.
-    assert.equal(o.height, 5 + 26 + 3 * 31 + 3 * 2 + 2);
+    // Padding above and below, heading, rows with a gap between each, border, rounding room.
+    assert.equal(o.height, 2 * 5 + 26 + 3 * 31 + 2 * 2 + 2 + 2);
     const many = Array.from({ length: 30 }, (_, i) => ({ id: `h/o/${i}`, name: `P${i}`, updated_at: 1 }));
-    assert.equal(run("pickerOverlay('tb1', many).height", { many }), 5 + 26 + 10 * 31 + 10 * 2 + 2);
+    assert.equal(run("pickerOverlay('tb1', many).height", { many }), 2 * 5 + 26 + 10 * 31 + 9 * 2 + 2 + 4);
     // A repository without a project adds the "New project from this tab" row.
     const create = { id: "github.com/o/new", dir: "/srv/new", machine: null };
     const withRow = run("pickerOverlay('tb1', list, create)", { list: LIST, create });
