@@ -99,7 +99,6 @@ describe("agents list: move to project", () => {
     const row = tree.calls.find((c) => c[0] === "children")[1][i];
     const click = row.find((c) => c[0] === "on_click");
     assert.ok(click, "the row is clickable");
-    // The recorded call holds the handler; run it.
     click[1]();
     assert.deepEqual(closed, ["m1"]);
     // The projects sidebar opens the picker once it has read the tab's repository.
