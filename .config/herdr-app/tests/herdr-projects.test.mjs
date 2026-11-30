@@ -246,10 +246,28 @@ describe("favicon from a site", () => {
       "https://www.example.com/favicon.ico",
       "https://www.example.com/touch.png",
     ]);
+  });
+
+  it("resolves a protocol-relative icon against the page's scheme", async () => {
+    const { iconCandidates } = await import("../mods/projects/store.js");
     assert.deepEqual(iconCandidates("<link rel=icon href=//cdn.x.io/i.ico>", "http://a.b"), ["http://cdn.x.io/i.ico", "http://a.b/favicon.ico"]);
-    // A declared favicon.ico comes before an opaque touch icon.
+  });
+
+  it("tries a declared favicon only once before the touch icon", async () => {
+    const { iconCandidates } = await import("../mods/projects/store.js");
     assert.deepEqual(iconCandidates('<link rel="icon" href="/favicon.ico" sizes="any"/><link rel="apple-touch-icon" href="/apple-touch-icon.png"/>', "https://example.org"),
       ["https://example.org/favicon.ico", "https://example.org/apple-touch-icon.png"]);
+  });
+
+  it("falls back to favicon.ico when the page declares no usable icons", async () => {
+    const { iconCandidates } = await import("../mods/projects/store.js");
+    assert.deepEqual(iconCandidates('<link rel="icon" href="data:image/png;base64,AAAA">', "https://example.org/deep/page"),
+      ["https://example.org/favicon.ico"]);
+  });
+
+  it("rejects a page address without an HTTP origin", async () => {
+    const { iconCandidates } = await import("../mods/projects/store.js");
+    assert.deepEqual(iconCandidates('<link rel="icon" href="/icon.svg">', "file:///tmp/page.html"), []);
   });
 
   it("reads an image extension from a URL", async () => {
