@@ -952,7 +952,6 @@ export default class Projects extends View {
       .on_key_down((e, cx) => {
         if (e.key === "escape") { closeOverlay(p.overlay); return; }
         if (e.key !== "tab") return;
-        // Tab and Shift+Tab move between the fields.
         const at = Math.max(0, this.fields.findIndex((f) => f === this.focusedField));
         const next = (at + (e.modifiers.shift ? this.fields.length - 1 : 1)) % this.fields.length;
         this.focusedField = this.fields[next];
