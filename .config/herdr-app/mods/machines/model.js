@@ -49,3 +49,28 @@ export function footerHeight(count, collapsed = false) {
 export function menuHeight(items) {
   return 5 * 2 + items.reduce((h, it) => h + (it.divider ? 9 : 31), 0) + 2 * Math.max(0, items.length - 1) + 2 + Math.ceil(items.length / 3);
 }
+
+// The built-in confirm dialog's height for its text: 18px padding above and below,
+// the title, the detail and the 32px buttons with 12px between, and the 1px border.
+// It doesn't size itself, so a fixed height cut a second line of detail in half.
+// Lines are counted by wrapping words at a width per character a little wider than
+// the font's (about 5.7px at 13px), so an estimate errs toward room to spare.
+const CONFIRM = Object.freeze({ pad: 18, gap: 12, buttons: 32, border: 1, title: 24, line: 20, esc: 34, slack: 6 });
+// How many lines text takes when its words wrap at perLine characters. A word
+// longer than a line takes several.
+export function wrappedLines(text, perLine) {
+  let lines = 0, used = perLine;
+  for (const word of String(text ?? "").split(/\s+/).filter(Boolean)) {
+    if (used + 1 + word.length <= perLine) { used += 1 + word.length; continue; }
+    lines += Math.ceil(word.length / perLine);
+    used = word.length % perLine || perLine;
+  }
+  return Math.max(1, lines);
+}
+export function confirmHeight(title, detail, width) {
+  const inner = width - 2 * CONFIRM.pad - 2 * CONFIRM.border;
+  const titleLines = wrappedLines(title, Math.max(1, Math.floor((inner - CONFIRM.esc) / 8.5)));
+  const detailLines = detail ? wrappedLines(detail, Math.max(1, Math.floor(inner / 6.4))) : 0;
+  return 2 * CONFIRM.pad + titleLines * CONFIRM.title + (detailLines ? CONFIRM.gap + detailLines * CONFIRM.line : 0)
+    + CONFIRM.gap + CONFIRM.buttons + 2 * CONFIRM.border + CONFIRM.slack;
+}
