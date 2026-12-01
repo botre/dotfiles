@@ -10,7 +10,7 @@
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex, InputState, Input } from "gpui-base";
 import { theme, run, hc, props, layout, machines, spaces, shared, setShared, updates, notify, openOverlay, closeOverlay, nextCommand, checking } from "herdr";
-import { machineRows, machineMenu, menuHeight, footerHeight, STATUS_WORD, FOOTER } from "./model.js";
+import { machineRows, machineMenu, menuHeight, footerHeight, STATUS_WORD, FOOTER, confirmHeight } from "./model.js";
 
 const ACTION = "machines.action";
 const LIST = "machines.list";
@@ -113,10 +113,10 @@ export default class Machines extends View {
     if (it.id === "rename") return openOverlay({ mod: "machines", kind: "dialog", width: 380, height: 170, props: { rename: name } });
     if (it.id === "forget") {
       hand("forget");
-      return openOverlay({ mod: "confirm", kind: "dialog", width: 380, height: 150, props: {
-        title: `Forget ${name}?`,
-        detail: "Herdr stops reaching it. Its terminals keep running there, and you can add it again.",
-        command: { name: "machines.act" },
+      const title = `Forget ${name}?`;
+      const detail = "Herdr stops reaching it. Its terminals keep running there, and you can add it again.";
+      return openOverlay({ mod: "confirm", kind: "dialog", width: 380, height: confirmHeight(title, detail, 380), props: {
+        title, detail, command: { name: "machines.act" },
       } });
     }
     hand(it.id);
