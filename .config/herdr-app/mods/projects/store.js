@@ -113,12 +113,24 @@ export function searchProjects(list, query) {
 
 export const machineOf = (address) => (String(address).includes("/") ? String(address).slice(0, String(address).lastIndexOf("/")) : null);
 
+// A terminal core created longer ago than this is an old one coming back, not a new one.
+// Generous, since a remote machine's clock can run a little off.
+export const FRESH_MS = 2 * 60 * 1000;
+
 // Terminals in panes that weren't there at the last look, on machines that
-// were already readable then (a machine that just connected brings old ones).
-// seen: the addresses at the last look, or null on the first look.
-export function freshTerminals(seen, readyBefore, panes) {
+// were already readable then (a machine that just connected brings old ones),
+// and that core created just now. After a reboot or a restart, Herdr can draw
+// before core lists its terminals; they then look new on the next look, but
+// keep the creation time they had, so they aren't taken for new tabs (which
+// join the selected project). seen: the addresses at the last look, or null
+// on the first look; terms: address -> terminal, with created_ms.
+export function freshTerminals(seen, readyBefore, panes, terms = null, now = Date.now()) {
   if (!seen) return new Set();
-  return new Set((panes ?? []).filter((p) => p.terminal && !seen.has(p.terminal) && readyBefore.has(machineOf(p.terminal))).map((p) => p.terminal));
+  const recent = (address) => {
+    const created = terms?.get(address)?.created_ms;
+    return typeof created !== "number" || now - created < FRESH_MS;
+  };
+  return new Set((panes ?? []).filter((p) => p.terminal && !seen.has(p.terminal) && readyBefore.has(machineOf(p.terminal)) && recent(p.terminal)).map((p) => p.terminal));
 }
 
 // The labels to write on new terminals without one. A terminal joins its
