@@ -419,7 +419,7 @@ export default class Projects extends View {
     const sp = spaces(), ps = panes(), running = agents();
     const terms = new Map(terminals().map((k) => [k.address, k]));
     let pending = shared(PROJECT_PENDING);
-    const fresh = freshTerminals(this.seen, this.readyBefore, ps);
+    const fresh = freshTerminals(this.seen, this.readyBefore, ps, terms);
     this.seen = new Set(ps.filter((p) => p.terminal).map((p) => p.terminal));
     this.readyBefore = new Set([null, ...readyMachines()]);
     const liveTabs = new Set(sp.flatMap((s) => (s.tabs ?? []).map((t) => t.id)));

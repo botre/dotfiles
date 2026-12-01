@@ -134,6 +134,26 @@ describe("projects", () => {
     assert.deepEqual(run('autoLabels(fresh, panes, labelFor, "all")', { fresh, panes, labelFor }), [{ address: "split2", project: "github.com/o/x" }]);
   });
 
+  it("doesn't take terminals coming back after a reboot for new tabs of the selected project", () => {
+    // Herdr drew before core listed its terminals: the first look saw none, the next sees them all.
+    const now = 1_000_000_000;
+    const panes = [{ tab: "scratch", terminal: "old1" }, { tab: "scratch2", terminal: "old2" }, { tab: "new", terminal: "new1" }, { tab: "bare", terminal: "bare1" }];
+    const terms = new Map([
+      ["old1", { address: "old1", created_ms: now - 7 * 24 * 3600 * 1000 }],
+      ["old2", { address: "old2", created_ms: now - 3 * 60 * 1000 }],
+      ["new1", { address: "new1", created_ms: now - 1500 }],
+      ["bare1", { address: "bare1" }],
+    ]);
+    const fresh = evaluate("freshTerminals(new Set(), new Set([null]), panes, terms, now)", { panes, terms, now });
+    // Only the one created just now (and one without a creation time, as before) is new.
+    assert.deepEqual([...fresh].sort(), ["bare1", "new1"]);
+    const labelled = run('autoLabels(fresh, panes, () => "", "github.com/o/skipr")', { fresh, panes }).map((w) => w.address);
+    assert.deepEqual(labelled.sort(), ["bare1", "new1"]);
+    // And tabs that come back keep their place.
+    const spaces = [{ id: "s", tabs: [{ id: "scratch" }, { id: "scratch2" }, { id: "x" }] }];
+    assert.deepEqual(run("tabsToAppend(spaces, panes, fresh, new Set(['x']))", { spaces, panes, fresh }), []);
+  });
+
   it("shows every tab under All and stays on All when focus moves", () => {
     const spaces = [{ id: "s1", tabs: [{ id: "t1" }, { id: "t2" }] }, { id: "s2", machine: "vps", tabs: [{ id: "vps/t3" }] }];
     const tabProject = new Map([["t1", "general"], ["t2", "github.com/o/x"], ["vps/t3", "github.com/o/y"]]);
