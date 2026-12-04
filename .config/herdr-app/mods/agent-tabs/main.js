@@ -1,5 +1,5 @@
 import { View, div, svg, image } from "gpui-kit";
-import { h_flex, ScrollHandle } from "gpui-base";
+import { h_flex, Scrollbar, ScrollHandle } from "gpui-base";
 import { spaces, panes, terminals, focused, run, openOverlay, theme, window, shared, setShared, layout, settings, nextCommand } from "herdr";
 import { GENERAL, ALL, PROJECT_SELECTED, PROJECT_LIST, PROJECT_PENDING, PROJECT_START_SHOWN, MAIN_STACK, MAIN_START, GRID, liveProjects, tabProjects, projectTabs, projectLabelOf, mainChild, shownTabs, INBOX_PENDING } from "./projects.js";
 
@@ -330,8 +330,8 @@ export default class Tabs extends View {
     const root = layout(), sidebar = find(root, "sidebar"), w = window();
     // Old saved rails and a dragged-narrow sidebar can be smaller than the window buttons.
     const lightsPadding = w?.platform === "macos" && w.titlebar === "none" && !w.fullscreen && root?.traffic_lights
-      ? Math.max(10, (root.traffic_lights[0] + 64) / settings().zoom - (sidebar?.hidden ? 0 : sidebar?.size?.px ?? 0))
-      : 10;
+      ? Math.max(11, (root.traffic_lights[0] + 64) / settings().zoom - (sidebar?.hidden ? 0 : sidebar?.size?.px ?? 0))
+      : 11;
     // With the sidebar gone the sheet would touch the window's edge: give it the same margin as on the right.
     const leftMargin = find(root, "sheet-left-margin");
     if (leftMargin && Boolean(leftMargin.hidden) === Boolean(sidebar?.hidden)) run(sidebar?.hidden ? "layout.show" : "layout.hide", { id: "sheet-left-margin" });
@@ -351,16 +351,26 @@ export default class Tabs extends View {
         }).child(svg(icon).size(14)).child(label);
     };
     // The controls sit on the tabs' line, at the bottom of the row; the sheet below has no line between.
-    return h_flex().size_full().min_w(0).px(10).pl(lightsPadding).gap(3).bg(t.chrome)
+    // At least 11px on the left, the sheet's corner radius, so the first tab's foot clears it.
+    return h_flex().size_full().min_w(0).pl(lightsPadding).pr(12).gap(3).bg(t.chrome)
       .on_mouse_up("left", () => { this.pressed = null; })
       .on_scroll_wheel(e => {
         const step = wheelStep(this.swipe, e);
         const tab = step && tabFor(step, shown);
         if (tab) selectTab(tab);
       })
-      .child(h_flex().id("tab-scroll").flex_1().min_w(0).h_full().items_end().overflow_x_scrollbar().track_scroll(this.scroll)
-        .on_size_change((_size, cx) => { if (active >= 0) { this.scroll.scroll_to_item(active); cx.notify(); } })
-        .children(shown.map(item)))
+      // With the sidebar hidden its own toggle goes too: a button here brings it back (as sheet-tabs).
+      .when(Boolean(sidebar?.hidden), el => el.child(h_flex().h(TAB_HEIGHT).self_end().flex_none().items_center()
+        .child(div().id("restore-sidebar").size(28).flex_none().flex().items_center().justify_center().rounded(6)
+          .text_color(t.muted).hover(s => s.bg(t.hover).text_color(t.foreground)).tooltip("Show sidebar")
+          .on_mouse_down("left", stop).on_click(() => run("layout.show", { id: "sidebar" }))
+          .child(svg("mods/workspace-chrome/sidebar.svg").size(15)))))
+      // The strip scrolls; its scrollbar sits over the top of the row, not where the active tab meets the sheet.
+      .child(div().relative().flex_1().min_w(0).h_full()
+        .child(h_flex().id("tab-scroll").h_full().items_end().overflow_x_scroll().track_scroll(this.scroll)
+          .on_size_change((_size, cx) => { if (active >= 0) { this.scroll.scroll_to_item(active); cx.notify(); } })
+          .children(shown.map(item)))
+        .when(shown.length > 0, el => el.child(Scrollbar.horizontal("tab-scroll").viewport_from_layout().absolute().top(6).left(0).right(0).h(9))))
       .child(h_flex().id("tab-controls").h(TAB_HEIGHT).self_end().flex_none().items_center().gap(3)
       // A split button: + opens a terminal in the shown space, the chevron the New menu.
       .child(h_flex().id("tab-new-split").h(26).flex_none().items_center().rounded(6)

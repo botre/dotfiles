@@ -159,7 +159,7 @@ export default class ProjectSuggest extends View {
       .size_full()
       .py(PAD)
       .px(4)
-      .bg(t.canvas)
+      .bg(t.background) // inside the sheet, on its background
       .child(h_flex()
         .id("project-suggest")
         .flex_1()

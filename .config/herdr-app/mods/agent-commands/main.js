@@ -153,7 +153,7 @@ export default class Commands extends View {
       .size_full()
       .py(PAD)
       .px(4)
-      .bg(t.canvas)
+      .bg(t.background) // inside the sheet, on its background
       .children(shown.map((command, i) => h_flex()
         .id(`command-${i}`)
         .h(ROW)
