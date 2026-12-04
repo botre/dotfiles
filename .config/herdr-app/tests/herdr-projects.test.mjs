@@ -251,6 +251,20 @@ describe("project agent count", () => {
   });
 });
 
+describe("shortcut labels", () => {
+  it("labels key bindings as Herdr 0.1.19 does, on Linux and macOS", () => {
+    const label = (keys, mac = false) => evaluate("formatShortcut(keys, mac)", { keys, mac });
+    assert.equal(label("ctrl-shift-t"), "Ctrl ⇧ T");
+    assert.equal(label("ctrl-shift-t", true), "⌃⇧T");
+    assert.equal(label("alt-shift-left"), "Alt ⇧ Left");
+    assert.equal(label("ctrl--"), "Ctrl -");
+    assert.equal(label("secondary-k", true), "⌘K");
+    assert.equal(label("f2"), "F2");
+    assert.equal(label(""), "");
+    assert.equal(label(undefined), "");
+  });
+});
+
 describe("favicon from a site", () => {
   it("finds a page's icons, SVG first and the opaque apple-touch one last, with hrefs made absolute", async () => {
     const { iconCandidates } = await import("../mods/projects/store.js");

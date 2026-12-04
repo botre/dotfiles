@@ -9,7 +9,7 @@ import { agents, terminals, panes, focused, spaces, run, theme, shared, setShare
 import { SessionTracker } from "./sessions.js";
 import { helperName } from "./model.js";
 import { OBSERVATIONS } from "./conversations.js";
-import { GENERAL, generalProject, PROJECT_LIST, PROJECT_PENDING, PROJECT_FAVICONS, PROJECT_DIRS, GRID, MENU, projectIconView, statusGlyph, statusSlot, gridRow, liveProjects, projectRank, tabProjects, projectIcon, PROJECT_ACTION } from "./projects.js";
+import { GENERAL, generalProject, PROJECT_LIST, PROJECT_PENDING, PROJECT_FAVICONS, PROJECT_DIRS, GRID, MENU, projectIconView, statusGlyph, statusSlot, gridRow, liveProjects, projectRank, tabProjects, projectIcon, PROJECT_ACTION, formatShortcut } from "./projects.js";
 import { machineChoices, machineOf, moveAgent } from "./move.js";
 import { SETTLED, SNOOZED, PENDING, ACTION, parseSettled, parseSnoozed, labelOf, withPending, presets, wakeLabel, reference } from "./inbox.js";
 
@@ -211,6 +211,10 @@ function moveTargets(address) {
 }
 
 // The row menu's entries for an agent, as it stands now (labels as just written).
+
+// The key bound to a global command, labelled as Herdr labels keys.
+const keyLabel = (action) => formatShortcut(keys().find((k) => k.section === "global" && k.action === action)?.keys, window()?.platform === "macos");
+
 function menuItems(address, { finished = false, blocked = false } = {}) {
   const term = terminals().find((t) => t.address === address) ?? { address };
   const pending = shared(PENDING);
@@ -218,7 +222,7 @@ function menuItems(address, { finished = false, blocked = false } = {}) {
   const snoozed = parseSnoozed(labelOf(term, SNOOZED, pending));
   const chrome = (name) => `mods/workspace-chrome/${name}.svg`;
   const items = [];
-  items.push({ kind: "rename", icon: chrome("square-pen"), label: "Rename…", hint: keys().find((k) => k.action === "tab.rename")?.keys });
+  items.push({ kind: "rename", icon: chrome("square-pen"), label: "Rename…", hint: keyLabel("tab.rename") });
   items.push({ kind: "reference", icon: chrome("terminal"), label: "Reference" });
   // The tab menu's items come first, in its order; the agent's own follow.
   if (whereIs(address).pane) items.push({ kind: "project", icon: chrome("folder"), label: "Move to project…" });
@@ -238,7 +242,7 @@ function menuItems(address, { finished = false, blocked = false } = {}) {
   // Last and set apart, as in the tab menu.
   if (whereIs(address).pane) {
     items.push({ divider: true });
-    items.push({ kind: "close", icon: chrome("x"), label: "Close", hint: keys().find((k) => k.section === "global" && k.action === "tab.close")?.keys });
+    items.push({ kind: "close", icon: chrome("x"), label: "Close", hint: keyLabel("tab.close") });
   }
   return items;
 }
