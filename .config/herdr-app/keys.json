@@ -36,6 +36,8 @@
     "ctrl-pageup": "agent-tabs.prev",
     "ctrl-tab": "agent-tabs.next",
     "ctrl-shift-tab": "agent-tabs.prev",
+    "alt-shift-left": "back-forward.back",
+    "alt-shift-right": "back-forward.forward",
     "alt-]": "agent-tabs.next",
     "alt-[": "agent-tabs.prev",
     "ctrl-shift-pagedown": "space.next",
