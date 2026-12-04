@@ -156,7 +156,7 @@ export default class Quota extends View {
       .anchor("bottom_right").trigger(h_flex().gap(16).items_center().children(items))
       .content(this.popup(t, data).w(502).rounded(8).border(1).border_color(t.border).shadow_md());
     return h_flex().id("quota").size_full().px(14).items_center().justify_end()
-      .bg(t.chrome).border_t(1).border_color(t.border).text_size(11.8).text_color(t.muted)
+      .bg(t.chrome).text_size(11.8).text_color(t.muted)
       .child(data ? card : div().text_color(t.dim).child("Quota…"));
   }
 

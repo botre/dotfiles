@@ -9,6 +9,20 @@ node --test --test-isolation=none .config/herdr-app/tests/*.test.mjs
 PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s .config/herdr-app/tests -p 'test_herdr_*.py'
 ```
 
+## Following Herdr's default
+
+`layouts/bjorn.json` keeps the structure of Herdr's own `main` layout, and our mods plug into
+it: the projects and agents sidebar, the tab bar (`agent-tabs`), the start page, and a status
+row under the sheet, which the default doesn't have. Its `cloned_from.version` names the Herdr
+release it was last synced with. The forked mods (`agent-list`, `agent-pane`, `agent-tabs`,
+`menu-org`, `new-menu-org`, `spaces-plain`, `status`, `worktree-org`) record the same in their
+`mod.json`.
+
+After a Herdr release, compare `defaults/layouts/main.json` and `defaults/mods/<name>` in
+`herdrdev/herdr-app` between the recorded version and the new tag, port what applies, and
+bump `cloned_from`. Keep our organisation and tweaks on top; prefer the default's way of
+doing a thing over a custom one.
+
 ## Agent context
 
 `agent-context` collects instructions from mods in the current layout and mod

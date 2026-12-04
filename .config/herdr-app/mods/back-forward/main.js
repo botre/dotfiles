@@ -144,7 +144,7 @@ export default class BackForward extends View {
     // Render runs on every focus change, so this is where the history follows along.
     if (H.follow(this.history, focused(), Date.now())) this.keep();
     const reachable = reachableNow();
-    return h_flex().size_full().pl(8).gap(2).items_center().bg(t.chrome).border_t(1).border_color(t.border)
+    return h_flex().size_full().pl(8).gap(2).items_center().bg(t.chrome)
       .on_mouse_down_out((e, cx) => this.sideButton(e, cx, true))
       .on_mouse_down("back", (e, cx) => this.sideButton(e, cx, false))
       .on_mouse_down("forward", (e, cx) => this.sideButton(e, cx, false))
