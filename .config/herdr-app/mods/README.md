@@ -100,7 +100,7 @@ with the mouse's side buttons (the side buttons alone over the arrows). A step c
 pane you left in that tab. Closed, parked and snoozed tabs are skipped. Going to another
 project's tab moves the sidebar to that project. Right-click an arrow for the recent tabs, each
 with its project. The history survives restarts. Ported from PostHog's MIT-licensed mod, by way
-of Herdr Power Tools (`back-forward/LICENSE`).
+of Herdr Power Tools.
 
 ## Machines
 

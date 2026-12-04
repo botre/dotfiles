@@ -5,7 +5,7 @@
 // snoozed tabs are skipped, as the tab bar hides them. Going to another project's tab moves the
 // projects sidebar there, as any focus change does. The history is kept in localStorage, so it
 // survives restarts, layout switches and reloads.
-// Ported from PostHog's MIT-licensed back-forward mod, by way of Herdr Power Tools (LICENSE).
+// Ported from PostHog's MIT-licensed back-forward mod, by way of Herdr Power Tools.
 
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
