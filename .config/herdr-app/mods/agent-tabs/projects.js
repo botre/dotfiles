@@ -167,10 +167,11 @@ export function projectIconView(ui, t, pic, size = GRID.icon) {
     .text_size(Math.round(size * 0.6)).line_height(`${size}px`).font_bold().text_color("#ffffff").child(pic.letter);
 }
 
-// The glyph for a status: a spinner while working (slow and dim while it only
-// waits on helpers), a badge when blocked, a dot when done, a ring when idle.
+// The glyph for a status: a spinner while working (slower while it only waits on
+// helpers that work, the same colour, since work still goes on), a badge when
+// blocked, a dot when done, a ring when idle.
 export function statusGlyph(ui, t, status, waiting = false) {
-  if (waiting) return ui.svg("mods/workspace-chrome/spinner.svg").size(GRID.spinner).text_color(t.dim).spin(1800);
+  if (waiting) return ui.svg("mods/workspace-chrome/spinner.svg").size(GRID.spinner).text_color(t.working).spin(1800);
   if (status === "working") return ui.svg("mods/workspace-chrome/spinner.svg").size(GRID.spinner).text_color(t.working).spin(900);
   if (status === "blocked") return ui.div().size(14).rounded(4).bg(`${t.blocked}26`).text_size(10.5).font_bold().text_color(t.blocked)
     .flex().items_center().justify_center().child("!");
