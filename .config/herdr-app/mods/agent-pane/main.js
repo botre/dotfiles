@@ -1,4 +1,7 @@
-// Pane header: the pane's program and its status.
+// Pane header: the pane's program, its folder and branch, and its status. Under a layout
+// header with "program_background": true (Herdr 0.1.19), it takes the program's own
+// background, so header and program read as one surface (Vim's green, btop's dark), with
+// black or white text, whichever reads better on it.
 
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex } from "gpui-base";
@@ -14,6 +17,24 @@ function icon(p, size, color) {
   if (!p?.icon) return null;
   return p.tint ? svg(p.icon).size(size).flex_none().text_color(color) : image(p.icon).w(size).h(size).flex_none();
 }
+
+// The theme with text and status colours that read on a program's background: black or
+// white, whichever contrasts more, and softer shades of it. Ported from Herdr's sheet-pane.
+export function programInk(theme, background) {
+  const rgb = [1, 3, 5].map((i) => parseInt(background.slice(i, i + 2), 16));
+  const linear = (channel) => {
+    const srgb = channel / 255;
+    return srgb <= 0.04045 ? srgb / 12.92 : ((srgb + 0.055) / 1.055) ** 2.4;
+  };
+  const light = 0.2126 * linear(rgb[0]) + 0.7152 * linear(rgb[1]) + 0.0722 * linear(rgb[2]);
+  const ink = (light + 0.05) / 0.05 >= 1.05 / (light + 0.05) ? 0 : 255;
+  const mix = (weight) => "#" + rgb.map((channel) => Math.round(channel + (ink - channel) * weight).toString(16).padStart(2, "0")).join("");
+  const foreground = mix(1);
+  return { ...theme, foreground, muted: foreground, dim: mix(0.78), hover: mix(0.12), accent: foreground, working: foreground, blocked: foreground, done: foreground };
+}
+
+// The folder, with the branch after it when there is one.
+export const place = (folderText, branch) => (branch ? `${folderText} · ${branch}` : folderText);
 
 function folder(cwd) {
   if (!cwd) return "";
@@ -43,9 +64,10 @@ export default class Pane extends View {
   }
 
   render(cx) {
-    const t = theme();
     const p = this.me();
     if (!p) return div();
+    const background = p.program_background;
+    const t = background ? programInk(theme(), background) : theme();
     // A name the person gave the pane (pane.rename) comes first.
     const name = p.name || ((p.program?.agent || p.program?.shell) && p.program.name) || p.title || p.program?.name || "shell";
     const pic = icon(p.program, 14, t.dim);
@@ -57,15 +79,14 @@ export default class Pane extends View {
       .px(10)
       .gap(8)
       .items_center()
-      .bg(t.background)
-      .border_b(1)
-      .border_color(t.border)
+      // A program-coloured header is drawn by Herdr under this one, with no line between.
+      .when(!background, (el) => el.bg(t.background).border_b(1).border_color(t.border))
       .text_size(12)
       .on_hover((hovered, cx) => { this.hovered = hovered; cx.notify(); })
       .on_click(() => run("pane.focus", { pane }))
       .when(Boolean(pic), (el) => el.child(pic))
       .child(div().flex_none().truncate().max_w(260).font_medium().text_color(t.foreground).child(name))
-      .child(div().flex_1().truncate().text_color(t.dim).child(folder(p.cwd)))
+      .child(div().flex_1().truncate().text_color(t.dim).child(place(folder(p.cwd), p.branch)))
       .when(st === "working", el => el.child(svg("mods/workspace-chrome/spinner.svg").size(12).flex_none().text_color(t.working).spin(900)))
       .when(st === "blocked", el => el.child(div().flex_none().px(6).h(18).flex().items_center().rounded(5).bg(t.blocked + "26").text_size(10.5).font_semibold().text_color(t.blocked).child("Needs you")))
       .when(st === "done", el => el.child(div().size(7).flex_none().rounded(4).bg(t.done)))

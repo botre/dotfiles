@@ -106,6 +106,7 @@
                               "mod": "agent-pane"
                             },
                             "reveal": "always",
+                  "program_background": true,
                             "height": 30,
                             "position": "top"
                           },
@@ -120,7 +121,8 @@
                           },
                           "radius": 10,
                           "gap": 8,
-                          "lone": true
+                          "lone": true,
+                "veil": 0.15
                         }
                       }
                     },
