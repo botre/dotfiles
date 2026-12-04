@@ -8,6 +8,33 @@ import { GENERAL, ALL, PROJECT_SELECTED, PROJECT_LIST, PROJECT_PENDING, PROJECT_
 const BRAND = { claude: ["mods/agent-list/icons/claude.svg", "#D97757"], codex: ["mods/agent-list/icons/codex.svg", "#6F7DFF"] };
 
 const SELECT_RE = /^select-([1-9])$/;
+// The tab row as Herdr 0.1.19's sheet-tabs draws it: tabs 35px high at the bottom of the
+// row, the active one on the sheet below it, in its colour.
+const TAB_HEIGHT = 35;
+
+// Black or white text, whichever reads better on a program's background (sheet-tabs).
+export function inkOn(hex) {
+  const lin = (v) => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  const [r, g, b] = [1, 3, 5].map((i) => lin(parseInt(hex.slice(i, i + 2), 16)));
+  const light = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return (light + 0.05) / 0.05 >= 1.05 / (light + 0.05) ? "#000000" : "#ffffff";
+}
+
+export function mix(background, foreground, weight) {
+  return "#" + [1, 3, 5].map((i) => {
+    const base = parseInt(background.slice(i, i + 2), 16);
+    const ink = parseInt(foreground.slice(i, i + 2), 16);
+    return Math.round(base + (ink - base) * weight).toString(16).padStart(2, "0");
+  }).join("");
+}
+
+// The colour the active tab takes: a program that paints its own background (a zoomed
+// pane, or the tab's only one) fills the sheet under the tab, so the tab takes it too and
+// still reads as part of the sheet. null: the theme's background.
+export function sheetColor(allPanes, tab) {
+  const onSheet = (allPanes ?? []).filter((p) => p.tab === tab);
+  return (onSheet.find((p) => p.zoomed) ?? (onSheet.length === 1 ? onSheet[0] : null))?.program_background ?? null;
+}
 // How long a new tab without a project label counts as the selected project's.
 const NEWCOMER_MS = 1500;
 
@@ -260,16 +287,22 @@ export default class Tabs extends View {
       if (active >= 0) this.scroll.scroll_to_item(active);
     }
     const stop = (_e, cx) => cx.stop_propagation();
+    const sheet = selected ? sheetColor(snap.allPanes, selected) : null;
+    const sheetInk = sheet && inkOn(sheet);
+    const closeInk = sheet && mix(sheet, sheetInk, 0.78);
+    const foot = (side) => svg(`mods/agent-tabs/foot-${side}.svg`).size(9).absolute().bottom(0).text_color(sheet ?? t.background);
     const button = (id, label, action) => div().id(id).size(26).flex_none().flex().items_center().justify_center().rounded(6).text_color(t.dim).hover(s => s.bg(t.hover).text_color(t.foreground))
       .on_mouse_down("left", stop).on_click(action).child(label);
     const item = (c, i) => {
       const program = programs.get(c.id)?.program;
       const name = c.named ? c.name : program?.name ?? "Terminal";
-      return h_flex().id(`tab-${c.id}`).h(29).px(10).gap(7).rounded(7).items_center().flex_none().text_size(12.8)
-        // A rename or status dot on this or an earlier tab can push the active one out.
-        .when(i <= active, el => el.on_size_change((_size, cx) => { this.scroll.scroll_to_item(active); cx.notify(); }))
-        .border(1).border_color(c.active ? t.border : t.chrome).bg(c.active ? t.raised : t.chrome).text_color(c.active ? t.foreground : t.muted)
-        .hover(s => s.bg(t.hover))
+      const ink = c.active ? sheetInk ?? t.foreground : t.muted;
+      const pic = BRAND[program?.key] ? svg(BRAND[program.key][0]).size(14).text_color(BRAND[program.key][1])
+        : program?.tint ? svg(program.icon).size(14).text_color(ink) : program?.icon ? image(program.icon).size(14) : null;
+      const tab = h_flex().id(`tab-${c.id}`).h(TAB_HEIGHT).px(13).gap(7).rounded_t(9).items_center().flex_none().text_size(12.5)
+        .when(c.active, el => el.bg(sheet ?? t.background).font_medium())
+        .when(!(c.active && sheet), el => el.hover(s => s.bg(t.hover)))
+        .text_color(ink)
         .on_mouse_down("left", (e, cx) => { cx.stop_propagation(); this.pressed = i; if (e.click_count === 2) run("tab.rename", { id: c.id }); })
         .on_mouse_up("left", () => {
           const from = this.pressed; this.pressed = null;
@@ -279,17 +312,29 @@ export default class Tabs extends View {
           else selectTab(c);
         })
         .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); tabMenu(c); })
-        .when(Boolean(program?.icon), el => el.child(BRAND[program.key] ? svg(BRAND[program.key][0]).size(14).text_color(BRAND[program.key][1]) : program.tint ? svg(program.icon).size(14).text_color(t.muted) : image(program.icon).size(14)))
-        .child(div().max_w(170).truncate().child(c.zoomed ? `${name} Z` : name))
+        .when(Boolean(pic), el => el.child(div().flex_none().opacity(c.active ? 1 : 0.6).child(pic)))
+        .child(div().min_w(0).max_w(170).truncate().child(name))
+        .when(Boolean(c.zoomed), el => el.child(svg("mods/pane/unzoom.svg").size(12).flex_none().text_color(t.accent)))
         .when(c.status === "working", el => el.child(svg("mods/workspace-chrome/spinner.svg").size(GRID.spinner).flex_none().text_color(t.working).spin(900)))
         .when(c.status === "blocked" || c.status === "done", el => el.child(div().size(GRID.dot).flex_none().rounded(4).bg(t[c.status])))
-        .when(c.active, el => el.child(div().id(`close-${c.id}`).text_color(t.dim).on_mouse_down("left", stop).on_click((_e, cx) => { cx.stop_propagation(); run("tab.close", { id: c.id }); }).child(svg("mods/pane/close.svg").size(12))));
+        .when(c.active, el => el.child(div().id(`close-${c.id}`).flex_none().text_color(closeInk ?? t.dim).hover(s => s.text_color(ink))
+          .tooltip("Close tab").on_mouse_down("left", stop).on_click((_e, cx) => { cx.stop_propagation(); run("tab.close", { id: c.id }); }).child(svg("mods/pane/close.svg").size(12))));
+      // The active tab stands on the sheet: a foot on each side curves it into the sheet.
+      return h_flex().id(`tab-slot-${c.id}`).relative().h(TAB_HEIGHT).items_start().flex_none()
+        .when(c.active, el => el.px(9))
+        // A rename or status dot on this or an earlier tab can push the active one out.
+        .when(i <= active, el => el.on_size_change((_size, cx) => { this.scroll.scroll_to_item(active); cx.notify(); }))
+        .child(tab)
+        .when(c.active, el => el.child(foot("left").left(0)).child(foot("right").right(0)));
     };
     const root = layout(), sidebar = find(root, "sidebar"), w = window();
     // Old saved rails and a dragged-narrow sidebar can be smaller than the window buttons.
     const lightsPadding = w?.platform === "macos" && w.titlebar === "none" && !w.fullscreen && root?.traffic_lights
       ? Math.max(10, (root.traffic_lights[0] + 64) / settings().zoom - (sidebar?.hidden ? 0 : sidebar?.size?.px ?? 0))
       : 10;
+    // With the sidebar gone the sheet would touch the window's edge: give it the same margin as on the right.
+    const leftMargin = find(root, "sheet-left-margin");
+    if (leftMargin && Boolean(leftMargin.hidden) === Boolean(sidebar?.hidden)) run(sidebar?.hidden ? "layout.show" : "layout.hide", { id: "sheet-left-margin" });
     const panel = find(root, "panel"), body = find(root, "panel-body");
     const enabled = shared("workspace.panels") ?? ["files", "changes"];
     this.syncPanel(shared(PROJECT_SELECTED) ?? GENERAL, panel, body, enabled);
@@ -305,16 +350,18 @@ export default class Tabs extends View {
           else { run("layout.select", { stack: "panel-body", child: id }); run("layout.show", { id: "panel" }); }
         }).child(svg(icon).size(14)).child(label);
     };
-    return h_flex().size_full().min_w(0).px(10).pl(lightsPadding).gap(3).items_center().bg(t.chrome).border_b(1).border_color(t.border)
+    // The controls sit on the tabs' line, at the bottom of the row; the sheet below has no line between.
+    return h_flex().size_full().min_w(0).px(10).pl(lightsPadding).gap(3).bg(t.chrome)
       .on_mouse_up("left", () => { this.pressed = null; })
       .on_scroll_wheel(e => {
         const step = wheelStep(this.swipe, e);
         const tab = step && tabFor(step, shown);
         if (tab) selectTab(tab);
       })
-      .child(h_flex().id("tab-scroll").flex_1().min_w(0).h_full().items_center().gap(3).overflow_x_scrollbar().track_scroll(this.scroll)
+      .child(h_flex().id("tab-scroll").flex_1().min_w(0).h_full().items_end().overflow_x_scrollbar().track_scroll(this.scroll)
         .on_size_change((_size, cx) => { if (active >= 0) { this.scroll.scroll_to_item(active); cx.notify(); } })
         .children(shown.map(item)))
+      .child(h_flex().id("tab-controls").h(TAB_HEIGHT).self_end().flex_none().items_center().gap(3)
       // A split button: + opens a terminal in the shown space, the chevron the New menu.
       .child(h_flex().id("tab-new-split").h(26).flex_none().items_center().rounded(6)
         .on_mouse_down("left", stop)
@@ -332,6 +379,6 @@ export default class Tabs extends View {
       .when(enabled.includes("changes"), el => el.child(panelButton("changes", "Changes", "mods/changes/changes.svg")))
       .when(w?.buttons, el => el.child(button("minimize", w.platform === "windows" ? svg("mods/tabs/win-min.svg").size(16) : "−", () => run("window.minimize")))
         .child(button("maximize", w.platform === "windows" ? svg(`mods/tabs/${w.maximized ? "win-restore" : "win-max"}.svg`).size(16) : "□", () => run("window.maximize")))
-        .child(button("close-window", w.platform === "windows" ? svg("mods/tabs/win-close.svg").size(16) : svg("mods/pane/close.svg").size(13), () => run("window.close"))));
+        .child(button("close-window", w.platform === "windows" ? svg("mods/tabs/win-close.svg").size(16) : svg("mods/pane/close.svg").size(13), () => run("window.close")))));
   }
 }

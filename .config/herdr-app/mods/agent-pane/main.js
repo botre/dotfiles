@@ -79,8 +79,9 @@ export default class Pane extends View {
       .px(10)
       .gap(8)
       .items_center()
-      // A program-coloured header is drawn by Herdr under this one, with no line between.
-      .when(!background, (el) => el.bg(t.background).border_b(1).border_color(t.border))
+      // A program-coloured header is drawn by Herdr under this one. Either way there is no
+      // line between header and program, as in Herdr's sheet-pane.
+      .when(!background, (el) => el.bg(t.background))
       .text_size(12)
       .on_hover((hovered, cx) => { this.hovered = hovered; cx.notify(); })
       .on_click(() => run("pane.focus", { pane }))

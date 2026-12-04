@@ -235,4 +235,15 @@ describe("agent-tabs", () => {
     const s = step({ ids: ["a", "b"], active: "b" }, "p", ["a", "p"], [{ id: "a" }, { id: "p", active: true }], [{ id: "a" }, { id: "p", active: true }]);
     assert.equal(s.neighbour.id, "a");
   });
+  it("paints the active tab in a lone or zoomed pane's program colour, with ink that reads on it", () => {
+    const panes = [{ tab: "a", program_background: "#1e1e2e" }, { tab: "b", program_background: "#101010" }, { tab: "b", program_background: "#202020", zoomed: true }, { tab: "c", program_background: "#303030" }, { tab: "c", program_background: null }, { tab: "d", program_background: null }];
+    assert.equal(evaluate('sheetColor(panes, "a")', { panes }), "#1e1e2e");
+    assert.equal(evaluate('sheetColor(panes, "b")', { panes }), "#202020");
+    // Split and not zoomed, or no program colour: the theme's background.
+    assert.equal(evaluate('sheetColor(panes, "c")', { panes }), null);
+    assert.equal(evaluate('sheetColor(panes, "d")', { panes }), null);
+    assert.equal(evaluate('inkOn("#1e1e2e")'), "#ffffff");
+    assert.equal(evaluate('inkOn("#f5f5dc")'), "#000000");
+    assert.equal(evaluate('mix("#000000", "#ffffff", 0.5)'), "#808080");
+  });
 });
