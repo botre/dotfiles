@@ -1,6 +1,6 @@
 // The history Back and Forward step through, without Herdr: main.js hands it what focused()
 // says and which tabs can be shown, so it runs under `node` (tests/herdr-back-forward.test.mjs).
-// Ported from PostHog's MIT-licensed back-forward mod, by way of Herdr Power Tools (LICENSE).
+// Ported from PostHog's MIT-licensed back-forward mod, by way of Herdr Power Tools.
 //
 // A step is a tab you looked at: { space, tab, pane }. Switching tabs or spaces adds a step;
 // focusing another pane only updates the current one, so a step comes back to the pane you
