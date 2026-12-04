@@ -234,7 +234,7 @@ describe("agent-list", () => {
       assert.deepEqual(plain(evaluate('kidStatuses(all, "t1", listed)', { all, listed })), ["idle", "blocked", "idle"]);
     });
 
-    it("shows every status in the same 18px slot, a waiting agent as a dim spinner without a count", () => {
+    it("shows every status in the same 18px slot, a waiting agent as a slower working spinner", () => {
       // Elements that record their builder calls; `when` applies its callback.
       const element = (kind) => {
         const calls = [{ kind }];
@@ -249,8 +249,8 @@ describe("agent-list", () => {
       const t = { dim: "#999", working: "#0a0" };
       const render = (a) => JSON.stringify(evaluate("Agents.prototype.status.call(Agents.prototype, t, a)", { t, a }).calls);
       const waiting = render({ address: "t1", status: "idle", waiting: 2 });
-      assert.match(waiting, /"tooltip","Waiting on helpers"/);
-      assert.match(waiting, /spinner\.svg.*"text_color","#999".*"spin",1800/);
+      assert.match(waiting, /"tooltip","Waiting on 2 helpers"/);
+      assert.match(waiting, /spinner\.svg.*"text_color","#0a0".*"spin",1800/);
       assert.doesNotMatch(waiting, /"child","2"/);
       assert.doesNotMatch(render({ address: "t1", status: "idle" }), /Waiting on/);
       for (const status of ["working", "blocked", "idle", "done"]) assert.match(render({ address: "t1", status }), /^\[\{"kind":"h_flex"\},\["w",18\],\["h",18\]/);

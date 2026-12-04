@@ -822,8 +822,8 @@ export default class Agents extends View {
   }
 
   glyph(t, a) {
-    // A slow, dim spinner: the agent itself waits on its helpers.
-    if (a.waiting) return div().id(`waiting-${a.address}`).tooltip("Waiting on helpers").child(statusGlyph(UI, t, a.status, true));
+    // A slower spinner: the agent itself waits on helpers that still work.
+    if (a.waiting) return div().id(`waiting-${a.address}`).tooltip(`Waiting on ${a.waiting} helper${a.waiting === 1 ? "" : "s"}`).child(statusGlyph(UI, t, a.status, true));
     return statusGlyph(UI, t, a.status);
   }
 
@@ -900,14 +900,15 @@ export default class Agents extends View {
 
     // With helpers, a chevron that folds them, just left of the status slot (where
     // a project row has its count), so icons line up with the projects list.
-    // Folded, it takes the colour of the most urgent helper.
+    // The status slot already shows helpers at work, so the chevron stays grey;
+    // folded, it turns red only when a hidden helper needs you.
     const caret = (a, subs) => {
       if (!subs.length) return null;
       const slot = div().id(`fold-${a.address}`).w(14).h(18).flex_none().flex().items_center().justify_center();
-      const top = subs.map((s) => kidStatus(s.t, this.listed)).reduce((m, s) => ((RANK[s] ?? 0) > (RANK[m] ?? 0) ? s : m), null);
       const open = !this.folded.has(a.address);
+      const blocked = !open && subs.some((s) => kidStatus(s.t, this.listed) === "blocked");
       return slot.rounded(3).cursor_pointer()
-        .text_color(open ? t.dim : (t[top] ?? t.dim))
+        .text_color(blocked ? t.blocked : t.dim)
         .hover((s) => s.text_color(t.foreground))
         .tooltip(open ? "Hide helpers" : `Show ${subs.length} helper${subs.length === 1 ? "" : "s"}`)
         .on_click((_e, cx) => {
