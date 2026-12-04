@@ -92,6 +92,16 @@ both lists, so icons, names, counts and status glyphs line up across the sidebar
 Every row ends with its status slot, and a count or time sits just before it.
 `.config/herdr-app/tests/herdr-sidebar-grid.test.mjs` renders both lists and compares their rows.
 
+## Back and Forward
+
+The two arrows at the left of the status bar step back and forward through the tabs you
+looked at, like a browser. `alt-shift-left` and `alt-shift-right` do the same, and so does Alt
+with the mouse's side buttons (the side buttons alone over the arrows). A step comes back to the
+pane you left in that tab. Closed, parked and snoozed tabs are skipped. Going to another
+project's tab moves the sidebar to that project. Right-click an arrow for the recent tabs, each
+with its project. The history survives restarts. Ported from PostHog's MIT-licensed mod, by way
+of Herdr Power Tools (`back-forward/LICENSE`).
+
 ## Machines
 
 The `machines` mod draws the sidebar footer in the `bjorn` layout: a row per

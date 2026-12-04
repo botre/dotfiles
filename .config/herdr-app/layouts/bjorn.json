@@ -191,6 +191,12 @@
           "type": "row",
           "children": [
             {
+              "id": "back-forward",
+              "type": "block",
+              "content": { "mod": "back-forward" },
+              "size": { "px": 58 }
+            },
+            {
               "id": "agent-context",
               "type": "block",
               "content": { "mod": "agent-context" },

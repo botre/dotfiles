@@ -229,6 +229,7 @@ describe("projects", () => {
     assert.equal(mods("agent-tabs/projects.js"), source);
     assert.equal(mods("agent-list/projects.js"), source);
     assert.equal(mods("project-suggest/projects.js"), source);
+    assert.equal(mods("back-forward/projects.js"), source);
   });
 
   it("binds ctrl+1..9 to projects and leaves the other keys", () => {
