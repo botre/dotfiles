@@ -214,24 +214,28 @@ export default class Machines extends View {
       .child(h_flex().w(SLOT).flex_none().justify_center().child(svg(ICON(icon)).size(14)))
       .when(!collapsed, (el) => el.child(div().flex_1().min_w(0).truncate().child(label)));
     const ready = div().size(6).rounded_full().bg(t.accent);
-    // Machines first, a divider, then Settings at the bottom.
-    return v_flex().size_full().bg(t.chrome).border_t(1).border_color(t.border).px(8).pt(FOOTER.padTop).pb(FOOTER.padBottom).gap(FOOTER.gap).text_size(13)
-      .when(collapsed, (el) => el.px(0).items_center())
-      .when(!collapsed, (el) => el.child(h_flex().h(FOOTER.heading).flex_none().items_end().px(8).pb(5)
-        .text_size(11.5).font_medium().text_color(t.dim).child("Machines")))
-      .children(rows.map((m) => {
-        const word = STATUS_WORD[m.status];
-        return row(`machine-${m.name ?? "here"}`, m.name === null ? "monitor" : "server", m.label, {
-          tooltip: word ? `${m.label}: ${word.toLowerCase()}` : m.label,
-          // This computer has no menu.
-          action: machineMenu(m).length ? () => this.openMenu(m) : null,
-        })
-          .when(!collapsed && Boolean(word), (el) => el.child(div().flex_none().text_size(11).text_color(t.dim).child(word)))
-          .child(collapsed ? dot(m.status).absolute().top(5).right(6) : h_flex().w(SLOT).flex_none().justify_center().child(dot(m.status)));
-      }))
-      .child(row("machine-add", "plus", "Add machine", { dim: true, action: () => run("mod.open", { name: "machine-add" }) }))
+    // Machines first, a divider, then Settings at the bottom. The divider runs the sidebar's
+    // full width, as the lines above the agents and this footer do; the rows keep an 8px inset.
+    // The gaps add up as before (one between each item), so footerHeight still holds.
+    const group = () => v_flex().w_full().gap(FOOTER.gap).px(8).when(collapsed, (el) => el.px(0).items_center());
+    return v_flex().size_full().bg(t.chrome).border_t(1).border_color(t.border).pt(FOOTER.padTop).pb(FOOTER.padBottom).gap(FOOTER.gap).text_size(13)
+      .when(collapsed, (el) => el.items_center())
+      .child(group()
+        .when(!collapsed, (el) => el.child(h_flex().h(FOOTER.heading).flex_none().items_end().px(8).pb(5)
+          .text_size(11.5).font_medium().text_color(t.dim).child("Machines")))
+        .children(rows.map((m) => {
+          const word = STATUS_WORD[m.status];
+          return row(`machine-${m.name ?? "here"}`, m.name === null ? "monitor" : "server", m.label, {
+            tooltip: word ? `${m.label}: ${word.toLowerCase()}` : m.label,
+            // This computer has no menu.
+            action: machineMenu(m).length ? () => this.openMenu(m) : null,
+          })
+            .when(!collapsed && Boolean(word), (el) => el.child(div().flex_none().text_size(11).text_color(t.dim).child(word)))
+            .child(collapsed ? dot(m.status).absolute().top(5).right(6) : h_flex().w(SLOT).flex_none().justify_center().child(dot(m.status)));
+        }))
+        .child(row("machine-add", "plus", "Add machine", { dim: true, action: () => run("mod.open", { name: "machine-add" }) })))
       .child(div().h(1).my((FOOTER.divider - 1) / 2).flex_none().bg(t.border).when(collapsed, (el) => el.w(28)).when(!collapsed, (el) => el.w_full()))
-      .child(row("settings", "settings", "Settings", { action: () => run("app.settings") })
-        .when(Boolean(updates().app.ready), (el) => el.child(collapsed ? ready.absolute().top(5).right(6) : ready)));
+      .child(group().child(row("settings", "settings", "Settings", { action: () => run("app.settings") })
+        .when(Boolean(updates().app.ready), (el) => el.child(collapsed ? ready.absolute().top(5).right(6) : ready))));
   }
 }
