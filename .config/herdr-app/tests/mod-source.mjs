@@ -9,7 +9,8 @@ export function modSource(path) {
 }
 
 export function loadMods(paths, globals = {}) {
-  const context = vm.createContext({ View: class {}, ...globals });
+  // Herdr's window(), as on Linux, unless a test sets its own.
+  const context = vm.createContext({ View: class {}, window: () => ({ platform: "linux" }), ...globals });
   for (const path of paths) vm.runInContext(modSource(path), context);
   return (expression, values = {}) => vm.runInContext(expression, Object.assign(context, values));
 }

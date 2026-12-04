@@ -48,7 +48,7 @@ describe("project menu", () => {
       "New worktree…", "Open worktree…", "line", "Show in list", "Edit…", "line", "Delete"]);
     assert.deepEqual(items.filter((it) => it.kind === "agent").map((it) => [it.hint, it.enabled]),
       [["1", true], ["2", true], ["Not installed", false], ["Not installed", false]]);
-    assert.equal(items[0].hint, "ctrl-shift-t");
+    assert.equal(items[0].hint, "Ctrl ⇧ T");
     assert.ok(names.every((n) => n !== "New space"));
     const text = JSON.stringify(evaluate("view.renderMenu(p)", { view, p: { project: ID, agents: [claude, codex, cursor] } }).calls);
     for (const s of ["New terminal", "Start an agent", "Codex", "Not installed", "Open worktree…", "Delete"]) assert.ok(text.includes(JSON.stringify(s)), s);
