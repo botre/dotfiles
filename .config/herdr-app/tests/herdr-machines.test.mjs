@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { loadMods, plain } from "./mod-source.mjs";
+import { builders, loadMods, namedTheme, plain } from "./mod-source.mjs";
 
 const evaluate = loadMods(["machines/model.js"]);
 const run = (expression, values) => plain(evaluate(`(${expression})`, values));
@@ -28,11 +28,12 @@ describe("machines", () => {
   });
 
   it("sizes the footer for its rows and the popup for its items", () => {
-    // 2 machines and Add machine, a divider, Settings: 4 rows of 28, 4 gaps, the heading, padding and the border.
-    assert.equal(evaluate("footerHeight(2)"), 1 + 4 + 8 + 4 * 28 + 9 + 4 + 26);
+    // 2 machines and Add machine, a divider, Settings: 4 rows of 28, 4 gaps, the heading and its gap, padding and the border.
+    assert.equal(evaluate("footerHeight(2)"), 1 + 4 + 8 + 4 * 28 + 9 + 4 + 26 + 1);
     assert.equal(evaluate("footerHeight(2, true)"), 1 + 4 + 8 + 4 * 28 + 9 + 4);
     assert.equal(evaluate('menuHeight([{ id: "a" }, { divider: true }, { id: "b" }])'), 10 + 31 + 9 + 31 + 4 + 2 + 1);
   });
+
   it("sizes the Forget dialog to its text, so the second line of detail isn't cut", () => {
     assert.equal(evaluate('wrappedLines("one two three", 7)'), 2);
     assert.equal(evaluate('wrappedLines("one two", 7)'), 1);
@@ -45,5 +46,46 @@ describe("machines", () => {
     assert.equal(two, 18 * 2 + 24 + 12 + 2 * 20 + 12 + 32 + 2 + 6);
     assert.equal(two - one, 20);
     assert.ok(evaluate("confirmHeight(title, detail, 380)", { title: "Forget a-machine-with-a-very-long-name-indeed?", detail }) > two);
+  });
+});
+
+describe("machines: footer", () => {
+  const footer = (count, sidebar = 268) => {
+    const added = Array.from({ length: count - 1 }, (_, i) => ({ name: `m${i}`, target: `m${i}`, state: "connected" }));
+    const evaluate = loadMods(["machines/model.js", "machines/main.js"], {
+      ...builders, theme: () => namedTheme, props: () => ({}), run: () => {}, updates: () => ({ app: { ready: false } }),
+      layout: () => ({ id: "root", children: [{ id: "sidebar", size: { px: sidebar } }] }),
+      machines: () => [{ name: null, layout: "ready" }, ...added.map((m) => ({ name: m.name, layout: "ready" }))],
+      shared: () => added,
+    });
+    return evaluate("Object.create(Machines.prototype).render()").calls;
+  };
+  const value = (el, name) => el.findLast((c) => Array.isArray(c) && c[0] === name)?.[1];
+  const kids = (el) => el.filter((c) => Array.isArray(c) && (c[0] === "child" || c[0] === "children"))
+    .flatMap((c) => (c[0] === "child" ? [c[1]] : c[1])).filter((k) => Array.isArray(k) && k[0]?.kind);
+  // The height an element draws at, with its margin: its own h() (padding inside it), else its
+  // children stacked with its gap, plus padding and the top border.
+  const height = (el) => {
+    const inner = kids(el);
+    const stacked = () => inner.reduce((sum, k) => sum + height(k), 0) + (value(el, "gap") ?? 0) * Math.max(0, inner.length - 1)
+      + (value(el, "pt") ?? 0) + (value(el, "pb") ?? 0) + (value(el, "border_t") ?? 0);
+    return (value(el, "h") ?? stacked()) + 2 * (value(el, "my") ?? 0);
+  };
+
+  it("runs the divider the sidebar's full width, with the rows around it inset", () => {
+    const root = footer(2);
+    assert.equal(value(root, "px"), undefined);
+    const [machines, divider, settings] = kids(root);
+    assert.equal(value(machines, "px"), 8);
+    assert.equal(value(settings, "px"), 8);
+    assert.ok(divider.some((c) => c[0] === "w_full"));
+    assert.equal(value(kids(footer(2, 120))[1], "w"), 28);
+  });
+
+  it("asks the layout for the height it draws, open or collapsed", () => {
+    for (const count of [1, 2, 4]) {
+      assert.equal(height(footer(count)), evaluate("footerHeight(count)", { count }));
+      assert.equal(height(footer(count, 120)), evaluate("footerHeight(count, true)", { count }));
+    }
   });
 });

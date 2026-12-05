@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { loadMods, plain } from "./mod-source.mjs";
+import { builders, loadMods, namedTheme, plain } from "./mod-source.mjs";
 
 const ID = "github.com/o/repo";
 const claude = { key: "claude", name: "Claude Code", icon: "icons/claude.svg", tint: true, installed: true, run: ["claude"] };
@@ -10,24 +10,12 @@ const copilot = { key: "copilot", name: "Copilot", icon: "icons/copilot.svg", ti
 const amp = { key: "amp", name: "Amp", icon: "icons/amp.svg", tint: true, installed: false, run: ["amp"] };
 const PROJECT = { id: ID, name: "Repo", icon: {}, shown: false, updated_at: 1 };
 
-// Elements that record their builder calls; `when` applies its callback.
-const element = (kind) => {
-  const calls = [{ kind }];
-  const proxy = new Proxy({}, { get: (_, name) => name === "calls" ? calls : (...args) => {
-    if (name === "when") return args[0] ? args[1](proxy) : proxy;
-    calls.push([name, ...args.map((x) => x?.calls ?? (Array.isArray(x) ? x.map((y) => y?.calls ?? y) : x))]);
-    return proxy;
-  } });
-  return proxy;
-};
-
 const setup = ({ dirs = { "": { [ID]: "/home/me/repo" } }, cached = { "": [claude, codex, cursor, copilot, amp] }, asked = [] } = {}) => {
   const store = { "projects.list": [PROJECT], "projects.dirs": dirs, "new-menu.agents": cached };
   const ran = [], overlays = [], closed = [];
   const evaluate = loadMods(["projects/membership.js", "projects/store.js", "projects/start.js", "projects/main.js"], {
-    div: () => element("div"), h_flex: () => element("h_flex"), v_flex: () => element("v_flex"),
-    svg: (path) => element(`svg ${path}`), image: (path) => element(`image ${path}`),
-    theme: () => new Proxy({}, { get: (_, name) => `#${String(name)}` }),
+    ...builders,
+    theme: () => namedTheme,
     shared: (key) => store[key], setShared: (key, value) => { store[key] = value; },
     spaces: () => [{ id: "sp1", active: true, machine: null, tabs: [] }], machines: () => [], home: () => "/home/me",
     keys: () => [{ section: "global", action: "tab.new", keys: "ctrl-shift-t" }],
@@ -39,7 +27,7 @@ const setup = ({ dirs = { "": { [ID]: "/home/me/repo" } }, cached = { "": [claud
   return { evaluate, view, store, ran, overlays, closed };
 };
 
-describe("project menu", () => {
+describe("projects: project menu", () => {
   it("offers the New menu's terminal, agents and worktrees, then the project's own actions", () => {
     const { evaluate, view } = setup();
     const { items } = plain(evaluate("view.menuModel(p)", { view, p: { project: ID, agents: [claude, codex, cursor, copilot, amp] } }));

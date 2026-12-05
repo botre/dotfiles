@@ -23,7 +23,7 @@ function walk(h, direction, now, reachable = ALL) {
   return target;
 }
 
-describe("back and forward history", () => {
+describe("back-forward: history", () => {
   it("adds a step for a new tab or space, and only updates it for another pane", () => {
     const h = H.create();
     visit(h, [at("a", "a1", "left"), at("a", "a1", "right")]);
@@ -123,7 +123,7 @@ function mod({ focus, store = {}, labels = {} }) {
   return { m, commands, evaluate };
 }
 
-describe("back and forward mod", () => {
+describe("back-forward", () => {
   it("selects the space, the tab and the saved pane", () => {
     let where = at("a", "a1", "right");
     const t = mod({ focus: () => where });

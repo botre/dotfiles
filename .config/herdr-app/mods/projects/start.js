@@ -27,7 +27,7 @@ export function startAgents(known) {
   return START_AGENTS.map((key) => (known ?? []).find((a) => a.key === key && a.installed)).filter(Boolean);
 }
 
-// The page's rows. Worktrees need the project's repository, so General and a
+// The page's rows. Worktrees need the project's repository, so Scratch and a
 // project without a folder go without them.
 export function startActions(id, place, agents) {
   const repo = id !== GENERAL && place.known;

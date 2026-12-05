@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { readFileSync } from "node:fs";
-import { loadMod, loadMods, memoryStorage, plain } from "./mod-source.mjs";
+import { builders, loadMod, loadMods, memoryStorage, plain } from "./mod-source.mjs";
 
 describe("agent-list", () => {
   describe("titles and overview", () => {
@@ -235,17 +235,7 @@ describe("agent-list", () => {
     });
 
     it("shows every status in the same 18px slot, a waiting agent as a slower working spinner", () => {
-      // Elements that record their builder calls; `when` applies its callback.
-      const element = (kind) => {
-        const calls = [{ kind }];
-        const proxy = new Proxy({}, { get: (_, name) => name === "calls" ? calls : (...args) => {
-          if (name === "when") return args[0] ? args[1](proxy) : proxy;
-          calls.push([name, ...args.map((x) => x?.calls ?? x)]);
-          return proxy;
-        } });
-        return proxy;
-      };
-      const evaluate = loadMods(["agent-list/projects.js", "agent-list/main.js"], { div: () => element("div"), h_flex: () => element("h_flex"), svg: (path) => element(`svg ${path}`) });
+      const evaluate = loadMods(["agent-list/projects.js", "agent-list/main.js"], builders);
       const t = { dim: "#999", working: "#0a0" };
       const render = (a) => JSON.stringify(evaluate("Agents.prototype.status.call(Agents.prototype, t, a)", { t, a }).calls);
       const waiting = render({ address: "t1", status: "idle", waiting: 2 });
@@ -392,7 +382,7 @@ describe("agent-list", () => {
 
   describe("projects", () => {
     const evaluate = loadMods(["agent-list/projects.js", "agent-list/inbox.js", "agent-list/main.js"]);
-    it("groups agents by their tab's project, General first, then by name", () => {
+    it("groups agents by their tab's project, Scratch first, then by name", () => {
       const spaces = [
         { id: "sp1", tabs: [{ id: "a" }, { id: "b" }] },
         { id: "vps/sp1", machine: "vps", tabs: [{ id: "vps/c" }, { id: "vps/d" }] },

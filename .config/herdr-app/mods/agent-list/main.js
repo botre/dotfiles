@@ -1,4 +1,4 @@
-// Agents grouped by project (General first, as in the sidebar); parents take
+// Agents grouped by project (Scratch first, as in the sidebar); parents take
 // their most urgent sub-agent's place.
 // A viewed done agent stays in Done until left. A finished agent can be parked
 // or snoozed into folded shelves at the bottom (inbox.js); new work brings it back.
@@ -165,7 +165,7 @@ const kidStatuses = (all, addr, listed) => liveKids(all, addr)
 const waitingOn = (a, all, listed) => (a.status === "working" || a.status === "blocked" ? 0
   : kidStatuses(all, a.address, listed).filter((s) => s === "working").length);
 
-// Each agent's project, from its tab: General without a label, or when the
+// Each agent's project, from its tab: Scratch without a label, or when the
 // label names a project that is gone. Returns address -> project id.
 export function agentProjects(list, allSpaces, allPanes, terms, projects, pending = null, now = Date.now()) {
   const known = new Set(liveProjects(projects).map((p) => p.id));
@@ -173,7 +173,7 @@ export function agentProjects(list, allSpaces, allPanes, terms, projects, pendin
   return new Map(list.map((a) => [a.address, byTab.get(a.tab) ?? GENERAL]));
 }
 
-// Agents in project order (General first, then by name), each project's
+// Agents in project order (Scratch first, then by name), each project's
 // agents next to each other in `list`'s order, as header groups.
 export function projectGroups(list, projectOf, projects) {
   const rank = projectRank(projects);
@@ -300,7 +300,7 @@ function icon(p, size, color) {
 }
 
 // What an agent's row draws in its icon slot: its project's icon (projectIcon),
-// or { program } in General and for a project that is gone. Helpers keep their
+// or { program } in Scratch and for a project that is gone. Helpers keep their
 // program's icon.
 export function rowIcon(a, projectOf, projects, favicons) {
   const id = projectOf?.get(a.address);
@@ -882,7 +882,7 @@ export default class Agents extends View {
     const snoozed = shelved("snoozed").sort((x, y) => this.shelf.get(x.address).wake - this.shelf.get(y.address).wake);
     const settled = shelved("settled").sort((x, y) => this.shelf.get(y.address).at - this.shelf.get(x.address).at);
     list = list.filter((a) => !this.shelf.has(a.address));
-    // One group per project (General first), then the shelves.
+    // One group per project (Scratch first), then the shelves.
     const groups = projectGroups(list, projectOf, projects);
     list = groups.flatMap((g) => g.members);
     this.activeOrder = list;

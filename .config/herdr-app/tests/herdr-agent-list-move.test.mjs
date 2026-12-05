@@ -10,7 +10,7 @@ import { normalizeRemote as storeNormalize } from "../mods/projects/store.js";
 const SESSION = "e3420013-f979-4e9c-b28c-a216bf058a48";
 const CODEX = "01a1f2e2-aa00-79d1-acfe-2e69fa6ea031";
 
-describe("agent-list move to machine: planning", () => {
+describe("agent-list: move to machine planning", () => {
   it("encodes Claude Code's project folders as seen in ~/.claude/projects", () => {
     // Folder names observed on disk for these working folders.
     assert.equal(move.claudeFolder("/home/me/Development/acme/monorepo/.claude/worktrees/pr1558-operators"),
@@ -157,7 +157,7 @@ describe("agent-list move to machine: planning", () => {
 });
 
 // Two machines as two home folders on this one, with git and sh for real.
-describe("agent-list move to machine: the executor", () => {
+describe("agent-list: move to machine executor", () => {
   let root;
   const git = (cwd, ...args) => {
     const r = spawnSync("git", args, { cwd, env: env(root), encoding: "utf8" });

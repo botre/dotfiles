@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { loadMods } from "./mod-source.mjs";
+import { builders, loadMods, namedTheme } from "./mod-source.mjs";
 
 describe("status", () => {
   const evaluate = loadMods(["status/main.js"]);
@@ -29,24 +29,12 @@ describe("status", () => {
 describe("status: the agent's program", () => {
   const CLAUDE = { key: "claude", name: "Claude Code", icon: "icons/claude.svg", tint: false, agent: true };
   const SHELL = { key: "shell", name: "zsh", icon: "icons/shell.svg", tint: true, agent: false };
-  // Elements that record their builder calls; `when` applies its callback.
-  const element = (kind) => {
-    const calls = [{ kind }];
-    const proxy = new Proxy({}, { get: (_, name) => name === "calls" ? calls : (...args) => {
-      if (name === "when") return args[0] ? args[1](proxy) : proxy;
-      const unwrap = (x) => (Array.isArray(x) ? x.map(unwrap) : x?.calls ?? x);
-      calls.push([name, ...args.map(unwrap)]);
-      return proxy;
-    } });
-    return proxy;
-  };
   const render = (f, panes, agents = [], times = {}) => {
     const evaluate = loadMods(["status/main.js"], {
-      div: () => element("div"), h_flex: () => element("h_flex"),
-      svg: (path) => element(`svg ${path}`), image: (path) => element(`image ${path}`),
+      ...builders,
       spaces: () => [{ id: "sp1", active: true, machine: null, branch: null }],
       agents: () => agents, panes: () => panes, focused: () => f, shared: (key) => (key === "agents.times" ? times : undefined),
-      theme: () => new Proxy({}, { get: (_, name) => `#${String(name)}` }), keys: () => [], window: () => ({ platform: "linux" }),
+      theme: () => namedTheme, keys: () => [], window: () => ({ platform: "linux" }),
     });
     return JSON.stringify(evaluate("Object.create(WorkspaceStatus.prototype).render()").calls);
   };

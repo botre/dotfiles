@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
-import { loadMods, plain } from "./mod-source.mjs";
+import { builders, loadMods, namedTheme, plain } from "./mod-source.mjs";
 
 const ONE = "github.com/o/one";
 const TWO = "github.com/o/two";
@@ -13,25 +13,14 @@ const PROJECTS = [
 const CLAUDE = { key: "claude", name: "Claude Code", icon: "icons/claude.svg", agent: true };
 const mods = (path) => readFileSync(new URL(`../mods/${path}`, import.meta.url), "utf8");
 
-// Elements that record their builder calls; `when` applies its callback.
-const element = (kind) => {
-  const calls = [{ kind }];
-  const proxy = new Proxy({}, { get: (_, name) => name === "calls" ? calls : (...args) => {
-    if (name === "when") return args[0] ? args[1](proxy) : proxy;
-    calls.push([name, ...args.map((x) => x?.calls ?? x)]);
-    return proxy;
-  } });
-  return proxy;
-};
-
-describe("project suggestion", () => {
+describe("project-suggest", () => {
   const evaluate = loadMods(["project-suggest/projects.js", "project-suggest/main.js"]);
   const suggest = (address, current, remote, dismissed = {}) => plain(evaluate("suggestion(address, current, remote, projects, dismissed)", { address, current, remote, projects: PROJECTS, dismissed }))?.id ?? null;
 
   it("suggests the project whose remote the agent's folder has", () => {
     assert.equal(suggest("t1", "general", ONE), ONE);
     assert.equal(suggest("t1", TWO, ONE), ONE);
-    assert.equal(suggest("t1", "", ONE), ONE, "no label is General");
+    assert.equal(suggest("t1", "", ONE), ONE, "no label is Scratch");
   });
 
   it("stays quiet in the right project, without a project for the remote, or without a remote", () => {
@@ -80,15 +69,14 @@ describe("project suggestion", () => {
   });
 });
 
-describe("project suggestion strip", () => {
+describe("project-suggest: strip", () => {
   const setup = ({ labels = {}, dismissed, stack = "main" } = {}) => {
     const store = { "projects.list": PROJECTS, "projects.move-dismissed": dismissed };
     const ran = [], execs = [];
     const panes = [{ pane: "p1", terminal: "t1", tab: "tb1", cwd: "/home/me/one", program: CLAUDE }, { pane: "p2", terminal: "t2", tab: "tb1", cwd: "/home/me/one" }];
     const evaluate = loadMods(["project-suggest/projects.js", "project-suggest/main.js"], {
-      div: () => element("div"), h_flex: () => element("h_flex"),
-      svg: (path) => element(`svg ${path}`), image: (path) => element(`image ${path}`),
-      theme: () => new Proxy({}, { get: (_, name) => `#${String(name)}` }),
+      ...builders,
+      theme: () => namedTheme,
       spaces: () => [{ id: "sp1", machine: null, tabs: [{ id: "tb1" }] }], panes: () => panes,
       agents: () => [{ address: "t1", tab: "tb1" }], focused: () => ({ tab: "tb1", terminal: "t1", agent: null }),
       terminals: () => panes.map((p) => ({ address: p.terminal, labels: labels[p.terminal] ?? {} })),

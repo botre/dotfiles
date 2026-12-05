@@ -1,5 +1,5 @@
-// The sidebar footer: Settings, then every machine with its status (this
-// computer first), then Add machine. Clicking a machine opens its menu.
+// The sidebar footer: every machine with its status (this computer first), Add
+// machine, a divider, then Settings. Clicking a machine opens its menu.
 //
 // One copy sits in the footer and does the work. Copies opened with props
 // { menu: name } or { rename: name } are the menu and the rename dialog; they
@@ -216,7 +216,6 @@ export default class Machines extends View {
     const ready = div().size(6).rounded_full().bg(t.accent);
     // Machines first, a divider, then Settings at the bottom. The divider runs the sidebar's
     // full width, as the lines above the agents and this footer do; the rows keep an 8px inset.
-    // The gaps add up as before (one between each item), so footerHeight still holds.
     const group = () => v_flex().w_full().gap(FOOTER.gap).px(8).when(collapsed, (el) => el.px(0).items_center());
     return v_flex().size_full().bg(t.chrome).border_t(1).border_color(t.border).pt(FOOTER.padTop).pb(FOOTER.padBottom).gap(FOOTER.gap).text_size(13)
       .when(collapsed, (el) => el.items_center())

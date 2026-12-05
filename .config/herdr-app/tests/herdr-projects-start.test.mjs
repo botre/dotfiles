@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
-import { loadMods, plain } from "./mod-source.mjs";
+import { builders, loadMods, namedTheme, plain } from "./mod-source.mjs";
 
 const ID = "github.com/o/repo";
 const claude = { key: "claude", name: "Claude Code", icon: "icons/claude.svg", tint: true, installed: true, run: ["claude"] };
 const codex = { key: "codex", name: "Codex", icon: null, tint: false, installed: true, run: ["sh", "-c", "herdr-codex"] };
 
-describe("project start page", () => {
+describe("projects: start page", () => {
   const evaluate = loadMods(["projects/membership.js", "projects/start.js"]);
   const run = (expression, values) => plain(evaluate(`(${expression})`, values));
 
@@ -25,7 +25,7 @@ describe("project start page", () => {
     assert.deepEqual(place("github.com/o/far", null), { folder: "/srv/far", machine: "vps", known: true });
     assert.deepEqual(place("github.com/o/far", null, []), { folder: "/home/me", machine: null, known: false });
     assert.deepEqual(place("github.com/o/old", null), { folder: "/home/me", machine: null, known: false });
-    // General starts at home, and home is its folder.
+    // Scratch starts at home, and home is its folder.
     assert.deepEqual(place("general", "vps"), { folder: "/home/me", machine: null, known: true });
     // So does All.
     assert.deepEqual(place("all", "vps"), { folder: "/home/me", machine: null, known: true });
@@ -74,18 +74,8 @@ describe("project start page", () => {
   });
 });
 
-describe("project start page render", () => {
-  // Elements that record their builder calls; `when` applies its callback.
-  const element = (kind) => {
-    const calls = [{ kind }];
-    const proxy = new Proxy({}, { get: (_, name) => name === "calls" ? calls : (...args) => {
-      if (name === "when") return args[0] ? args[1](proxy) : proxy;
-      calls.push([name, ...args.map((x) => x?.calls ?? (Array.isArray(x) ? x.map((y) => y?.calls ?? y) : x))]);
-      return proxy;
-    } });
-    return proxy;
-  };
-  const t = new Proxy({}, { get: (_, name) => `#${String(name)}` });
+describe("projects: start page render", () => {
+  const t = namedTheme;
 
   const render = ({ selected, dirs = {}, list = [], spaces = [{ id: "sp1", active: true, tabs: [] }], at = 0 }) => {
     const shared = { "projects.selected": selected, "projects.list": list, "projects.dirs": dirs, "projects.start-shown": 1 };
@@ -93,8 +83,7 @@ describe("project start page render", () => {
     const overlays = [];
     let focused = 0;
     const evaluate = loadMods(["projects/membership.js", "projects/store.js", "projects/start.js", "projects/main.js"], {
-      div: () => element("div"), h_flex: () => element("h_flex"), v_flex: () => element("v_flex"),
-      svg: (path) => element(`svg ${path}`), image: (path) => element(`image ${path}`),
+      ...builders,
       theme: () => t, shared: (key) => shared[key], setShared: (key, value) => { shared[key] = value; },
       spaces: () => spaces, machines: () => [], home: () => "/home/me", window: () => ({ platform: "linux" }),
       checking: () => true, run: (...args) => { ran.push(args); }, openOverlay: (o) => { overlays.push(o); },
@@ -119,7 +108,7 @@ describe("project start page render", () => {
     assert.doesNotMatch(text, /No folder/);
   });
 
-  it("draws General at home without a repo or worktrees", () => {
+  it("draws Scratch at home without a repo or worktrees", () => {
     const { text } = render({ selected: "general" });
     assert.ok(text.includes('"Scratch"'));
     assert.doesNotMatch(text, /worktree|git-branch|No folder/);

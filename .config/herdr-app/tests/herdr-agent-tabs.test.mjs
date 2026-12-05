@@ -113,7 +113,7 @@ describe("agent-tabs", () => {
       .map((t) => [t.id, t.space, t.active]);
     // Each space keeps its own active tab: only the focused one counts.
     assert.deepEqual(bar("github.com/o/x", "vps/d"), [["b", "sp1", false], ["c", "sp2", false], ["vps/d", "vps/sp1", true]]);
-    // A tab labelled with a deleted project is in General; an unknown selection falls back to General.
+    // A tab labelled with a deleted project is in Scratch; an unknown selection falls back to Scratch.
     assert.deepEqual(bar("general", "a"), [["a", "sp1", true], ["vps/e", "vps/sp1", false]]);
     assert.deepEqual(bar("github.com/o/deleted", "a"), bar("general", "a"));
   });

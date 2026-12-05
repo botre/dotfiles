@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { loadMods } from "./mod-source.mjs";
 
-describe("tab-actions cleanup", () => {
+describe("tab-actions: cleanup", () => {
   const shell = { shell: true, agent: false }, app = { shell: false, agent: false }, agent = { shell: false, agent: true };
   const load = (panes, terminals = [], hc = async () => ({ code: 1 })) =>
     loadMods(["tab-actions/cleanup.js"], { panes: () => panes, terminals: () => terminals, hc });

@@ -1,7 +1,7 @@
 // Projects in the sidebar, in place of spaces. A project is a git remote; its
 // tabs come from every space on every connected machine, joined by a
 // `project=<id>` label on their terminals (membership.js). Tabs without one
-// are in General. The store is synced between machines (store.js).
+// are in Scratch. The store is synced between machines (store.js).
 //
 // One copy draws the sidebar list and does the work: it syncs the store, labels
 // new tabs with the selected project, follows focus and keeps the last-active
@@ -382,7 +382,7 @@ export default class Projects extends View {
   }
 
   // Moves a tab to a project: every terminal in it gets the project's label
-  // (General: none). The selection stays, so a tab moved elsewhere leaves the bar.
+  // (Scratch: none). The selection stays, so a tab moved elsewhere leaves the bar.
   async moveTab(tab, id) {
     const target = pickerProjects(this.projects).find((p) => p.id === id);
     const commands = target ? moveCommands(panes(), tab, id) : [];

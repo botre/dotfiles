@@ -1,25 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { loadMods, memoryStorage } from "./mod-source.mjs";
+import { builders, loadMods, memoryStorage } from "./mod-source.mjs";
 
 // The projects list and the agents list share one grid (projects/membership.js):
 // the same row padding, icon slot, gap to the name, and a status slot at the
 // right edge with the count just before it.
 
-// Elements that record their builder calls; `when` applies its callback.
-const element = (kind) => {
-  const calls = [{ kind }];
-  const proxy = new Proxy({}, { get: (_, name) => name === "calls" ? calls : (...args) => {
-    if (name === "when") return args[0] ? args[1](proxy) : proxy;
-    calls.push([name, ...args.map((x) => x?.calls ?? (Array.isArray(x) ? x.map((y) => y?.calls ?? y) : x))]);
-    return proxy;
-  } });
-  return proxy;
-};
-const builders = {
-  div: () => element("div"), h_flex: () => element("h_flex"), v_flex: () => element("v_flex"),
-  svg: (path) => element(`svg ${path}`), image: (path) => element(`image ${path}`),
-};
 const t = { foreground: "#fff", muted: "#aaa", dim: "#777", working: "#0a0", blocked: "#f00", done: "#00f", idle: "#888", selected: "#333", hover: "#222" };
 
 // The first recorded element that `test` accepts, anywhere in a tree.

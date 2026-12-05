@@ -95,7 +95,7 @@ export function remove(list, id, now = Date.now()) {
   return mergeProjects((list ?? []).filter((p) => p.id !== id), [{ ...have, deleted: true, updated_at: Math.max(now, have.updated_at + 1) }]);
 }
 
-// The sidebar's list: General, then the projects marked shown, or without
+// The sidebar's list: Scratch, then the projects marked shown, or without
 // any, the five most recently active. Sorted by name so ctrl+N stays put.
 export function listedProjects(list, active = {}, limit = PROJECT_RECENT) {
   const all = liveProjects(list);
@@ -104,7 +104,7 @@ export function listedProjects(list, active = {}, limit = PROJECT_RECENT) {
   return [generalProject(), ...[...pick].sort(byProjectName)];
 }
 
-// Every project matching the search, General included.
+// Every project matching the search, Scratch included.
 export function searchProjects(list, query) {
   const q = String(query ?? "").trim().toLowerCase();
   const all = [generalProject(), ...[...liveProjects(list)].sort(byProjectName)];
@@ -135,7 +135,7 @@ export function freshTerminals(seen, readyBefore, panes, terms = null, now = Dat
 
 // The labels to write on new terminals without one. A terminal joins its
 // tab's project when the tab had terminals before (an unlabelled tab stays
-// in General), and a new tab joins the selected project.
+// in Scratch), and a new tab joins the selected project.
 // labelFor: address -> its project label ("" without).
 export function autoLabels(fresh, panes, labelFor, selected) {
   const out = [];
