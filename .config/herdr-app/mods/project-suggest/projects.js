@@ -4,7 +4,7 @@
 // .config/herdr-app/tests/herdr-projects.test.mjs fails when the copies drift.
 //
 // Tabs join a project through a `project=<id>` label on their terminals; a
-// tab without one is in General.
+// tab without one is in Scratch.
 
 export const GENERAL = "general";
 // Not a project: picking it shows every project's tabs at once.
@@ -43,7 +43,7 @@ export const allProject = () => ({ id: ALL, name: "All", icon: {}, shown: true, 
 export const liveProjects = (list) => (list ?? []).filter((p) => !p.deleted && p.id !== GENERAL);
 export const byProjectName = (a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base", numeric: true }) || (a.id < b.id ? -1 : 1);
 
-// General first, then by name: the agents list's group order.
+// Scratch first, then by name: the agents list's group order.
 export function projectRank(list) {
   return new Map([GENERAL, ...[...liveProjects(list)].sort(byProjectName).map((p) => p.id)].map((id, i) => [id, i]));
 }
@@ -62,7 +62,7 @@ export function withProjectPending(pending, address, project, now = Date.now()) 
   return kept;
 }
 
-// Each tab's project: the first label on its terminals, General without one,
+// Each tab's project: the first label on its terminals, Scratch without one,
 // or when the label names a project that no longer exists (`known`, if given).
 // terms: Map address -> terminal (terminals()).
 export function tabProjects(spaces, panes, terms, known = null, pending = null, now = Date.now()) {
@@ -116,7 +116,7 @@ export function tileColor(id) {
 }
 
 // How a project's icon draws: { favicon: path } once its picture is downloaded,
-// { emoji } (drawn as text), else { letter, color } for a tile. Null for General,
+// { emoji } (drawn as text), else { letter, color } for a tile. Null for Scratch,
 // which has no icon of its own. favicons: url -> path (PROJECT_FAVICONS).
 export function projectIcon(p, favicons) {
   if (!p || p.id === GENERAL) return null;
@@ -199,14 +199,14 @@ export const gridRow = (ui, { id, icon, name, details, glyph, slot }) => ui.h_fl
   .child(gridTrail(ui, details, glyph, slot));
 
 // The hc commands that move a tab to a project: a label on each of its
-// terminals, removed for General.
+// terminals, removed for Scratch.
 export function moveCommands(allPanes, tab, project) {
   const value = project && project !== GENERAL ? project : "";
   const addresses = [...new Set((allPanes ?? []).filter((p) => p.tab === tab && p.terminal).map((p) => p.terminal))];
   return addresses.map((address) => ["label", address, `${PROJECT_LABEL}=${value}`]);
 }
 
-// The "Move to project" picker: General, then every project by name.
+// The "Move to project" picker: Scratch, then every project by name.
 export const pickerProjects = (list) => [generalProject(), ...[...liveProjects(list)].sort(byProjectName)];
 
 // Menus and pickers: popup padding, row height, the gap between rows, a heading's height.

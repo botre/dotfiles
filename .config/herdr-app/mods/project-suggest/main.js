@@ -58,7 +58,7 @@ export function agentInView(f, allPanes, allAgents, allSpaces) {
 }
 
 // The project to suggest, or null: the folder's remote names a project that
-// exists, the agent's tab is in another one (or General), and the strip wasn't
+// exists, the agent's tab is in another one (or Scratch), and the strip wasn't
 // dismissed for this agent and that project.
 export function suggestion(address, current, remote, projects, dismissed) {
   if (!address || !remote) return null;

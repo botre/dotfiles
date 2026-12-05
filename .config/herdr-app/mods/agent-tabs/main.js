@@ -40,7 +40,7 @@ const NEWCOMER_MS = 1500;
 
 // The selected project's tabs, from every space on every machine, each with
 // its space; `active` marks the tab in focus (each space has its own active tab).
-// A label naming a project that is gone counts as General. All shows every tab.
+// A label naming a project that is gone counts as Scratch. All shows every tab.
 export function projectBarTabs(allSpaces, allPanes, terms, projects, selected, focusedTab, pending = null, now = Date.now()) {
   const known = new Set(liveProjects(projects).map((p) => p.id));
   const project = selected === GENERAL || selected === ALL || known.has(selected) ? selected : GENERAL;
