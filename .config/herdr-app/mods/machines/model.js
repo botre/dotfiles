@@ -39,7 +39,7 @@ export const FOOTER = Object.freeze({ padTop: 4, padBottom: 8, row: 28, gap: 1, 
 
 export function footerHeight(count, collapsed = false) {
   const rows = count + 2;
-  return FOOTER.border + FOOTER.padTop + FOOTER.padBottom + rows * FOOTER.row + FOOTER.divider + rows * FOOTER.gap + (collapsed ? 0 : FOOTER.heading);
+  return FOOTER.border + FOOTER.padTop + FOOTER.padBottom + rows * FOOTER.row + FOOTER.divider + rows * FOOTER.gap + (collapsed ? 0 : FOOTER.heading + FOOTER.gap);
 }
 
 // The popup's height for these items, as the agents list sizes its menus:
