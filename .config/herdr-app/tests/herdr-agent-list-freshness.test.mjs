@@ -12,7 +12,7 @@ const call = (name, ...args) => evaluate(`${name}(${args.map((value) => JSON.str
 const state = (t = terminal, r = report, o = observed) => call("activityState", t, r, o, now);
 const needed = (t = terminal, r = report, o = observed) => call("needsRecap", t, r, o, now);
 
-describe("agent-list conversation freshness", () => {
+describe("agent-list: conversation freshness", () => {
   it("prefers a newer status report over an older explicit summary", () => {
     const value = state({ ...terminal, report: { msg: "Wait for CI" }, status_ms: now - 1000 });
     assert.equal(value.activity, "Wait for CI");
@@ -110,7 +110,7 @@ function harness({ shown = true, all = [terminal], probe, fail = false } = {}) {
     sync: (records = {}) => evaluate("watcher.sync(input, records)", { input: all, records }) };
 }
 
-describe("agent-list recap scheduling", () => {
+describe("agent-list: recap scheduling", () => {
   it("inspects transcripts without model calls while the agent is out of view", async () => {
     for (const options of [{ shown: false }]) {
       const h = harness(options);
@@ -152,7 +152,7 @@ describe("agent-list recap scheduling", () => {
   });
 });
 
-describe("agent-list live transcript activity", () => {
+describe("agent-list: live transcript activity", () => {
   const live = { action: "Running node --test", actionAt: now - 12000, message: "The tests pass.", messageAt: now - 5000, working: true };
   const watched = { ...observed, live };
   it("prefers a current agent report over live activity", () => {
@@ -195,7 +195,7 @@ describe("agent-list live transcript activity", () => {
   });
 });
 
-describe("agent-list goals and names", () => {
+describe("agent-list: goals and names", () => {
   const base = { address: "t1", state: "live", foreground: { pid: 42 }, program: { agent: true, key: "codex" }, labels: {}, title: "" };
   const seen = (extra = {}) => ({ ...observed, ...extra });
   const goal = (t, r = {}, o = null, tab = null) => call("goalState", t, r, o, tab);

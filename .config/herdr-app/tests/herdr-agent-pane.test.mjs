@@ -5,7 +5,7 @@ import { loadMods, plain } from "./mod-source.mjs";
 const evaluate = loadMods(["agent-pane/main.js"]);
 const ink = (background) => plain(evaluate("programInk(theme, background)", { theme: { foreground: "#333333", background: "#eff1f5", border: "#ccd0da" }, background }));
 
-describe("pane header", () => {
+describe("agent-pane: header", () => {
   it("writes in white on a dark program and in black on a light one", () => {
     const dark = ink("#1e1e2e");
     assert.equal(dark.foreground, "#ffffff");

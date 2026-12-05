@@ -11,7 +11,7 @@ const terminal = {
 };
 const observe = (t, previous, now = 200000, start = 10000) => evaluate(`observe(${JSON.stringify(t)}, ${JSON.stringify(previous) ?? "undefined"}, ${now}, ${start})`);
 
-describe("agent-list session timing", () => {
+describe("agent-list: session timing", () => {
   it("keeps activity age on refresh and resets it only for a different activity", () => {
     const first = observe(terminal);
     const refresh = observe({ ...terminal, labels: { ...terminal.labels, "summary.updated": "110" } }, first);
@@ -92,7 +92,7 @@ describe("agent-list session timing", () => {
   });
 });
 
-describe("agent-list session groups", () => {
+describe("agent-list: session groups", () => {
   const group = (rows, terminals = rows) => plain(evaluate(`groupSessions(${JSON.stringify(rows)}, ${JSON.stringify(terminals)})`));
 
   it("collapses live helpers under their primary session, including completed turns", () => {
@@ -158,7 +158,7 @@ describe("agent-list session groups", () => {
   });
 });
 
-describe("agent-list helper names", () => {
+describe("agent-list: helper names", () => {
   const helper = { address: "t2qg", name: "cx675", foreground: { pid: 42 }, labels: {} };
   const name = (t) => evaluate(`helperName(${JSON.stringify(t)})`);
 

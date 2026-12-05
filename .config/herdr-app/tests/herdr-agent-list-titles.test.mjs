@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { loadMod, memoryStorage, plain } from "./mod-source.mjs";
 
-describe("agent-list titles and saved values", () => {
+describe("agent-list: titles and saved values", () => {
   const evaluate = loadMod("agent-list");
   const tab = (name, named = true) => ({ id: "tb1", name, named });
   const claude = { name: "Claude Code", key: "claude" };

@@ -63,7 +63,7 @@ describe("projects", () => {
     assert.deepEqual(run('parseStore("{oops")'), []);
   });
 
-  it("lists General, then the shown projects, or else the five most recently active", () => {
+  it("lists Scratch, then the shown projects, or else the five most recently active", () => {
     const p = (id, name, shown = false) => ({ id: `github.com/o/${id}`, name, icon: {}, shown, updated_at: 1 });
     const list = [p("a", "Alpha"), p("b", "Bravo"), p("c", "Charlie"), p("d", "Delta"), p("e", "Echo"), p("f", "Foxtrot"), { ...p("g", "Golf"), deleted: true }];
     const active = { "github.com/o/a": 1, "github.com/o/c": 9, "github.com/o/d": 8, "github.com/o/e": 7, "github.com/o/f": 6, "github.com/o/b": 5, "github.com/o/g": 99 };
@@ -78,7 +78,7 @@ describe("projects", () => {
     assert.equal(run('projectFor("select-9", listedProjects(shown, active))', { shown, active }), null);
   });
 
-  it("puts a tab in the project its terminals are labelled with, else in General", () => {
+  it("puts a tab in the project its terminals are labelled with, else in Scratch", () => {
     const spaces = [
       { id: "sp1", tabs: [{ id: "t1" }, { id: "t2" }, { id: "t3" }] },
       { id: "vps/sp1", machine: "vps", tabs: [{ id: "vps/t1" }, { id: "vps/t2" }] },
@@ -127,10 +127,10 @@ describe("projects", () => {
       { address: "n1", project: "github.com/o/y" },
       { address: "n2", project: "github.com/o/y" },
     ]);
-    // In General nothing is written; on the first look nothing is new (existing tabs stay in General).
+    // In Scratch nothing is written; on the first look nothing is new (existing tabs stay in Scratch).
     assert.deepEqual(run('autoLabels(fresh, panes, labelFor, "general")', { fresh, panes, labelFor }), [{ address: "split2", project: "github.com/o/x" }]);
     assert.equal(evaluate("freshTerminals(null, new Set([null]), panes).size", { panes }), 0);
-    // Under All a new tab stays in General, as All is no project.
+    // Under All a new tab stays in Scratch, as All is no project.
     assert.deepEqual(run('autoLabels(fresh, panes, labelFor, "all")', { fresh, panes, labelFor }), [{ address: "split2", project: "github.com/o/x" }]);
   });
 
@@ -145,7 +145,7 @@ describe("projects", () => {
       ["bare1", { address: "bare1" }],
     ]);
     const fresh = evaluate("freshTerminals(new Set(), new Set([null]), panes, terms, now)", { panes, terms, now });
-    // Only the one created just now (and one without a creation time, as before) is new.
+    // Only the one created just now is new, and so is one without a creation time.
     assert.deepEqual([...fresh].sort(), ["bare1", "new1"]);
     const labelled = run('autoLabels(fresh, panes, () => "", "github.com/o/skipr")', { fresh, panes }).map((w) => w.address);
     assert.deepEqual(labelled.sort(), ["bare1", "new1"]);
@@ -224,7 +224,7 @@ describe("projects", () => {
     assert.equal(evaluate('initial(" monorepo")'), "M");
   });
 
-  it("keeps the tab bar's, agents list's and suggestion strip's copies of membership.js identical", () => {
+  it("keeps every mod's copy of membership.js identical", () => {
     const source = mods("projects/membership.js");
     assert.equal(mods("agent-tabs/projects.js"), source);
     assert.equal(mods("agent-list/projects.js"), source);
@@ -242,7 +242,7 @@ describe("projects", () => {
   });
 });
 
-describe("project agent count", () => {
+describe("projects: agent count", () => {
   it("counts agents in the project's tabs, not its tabs", async () => {
     const { projectAgents } = await import("../mods/projects/membership.js");
     const tabs = [{ id: "tb1" }, { id: "tb2" }, { id: "tb3" }];
@@ -251,7 +251,7 @@ describe("project agent count", () => {
   });
 });
 
-describe("shortcut labels", () => {
+describe("projects: shortcut labels", () => {
   it("labels key bindings as Herdr 0.1.19 does, on Linux and macOS", () => {
     const label = (keys, mac = false) => evaluate("formatShortcut(keys, mac)", { keys, mac });
     assert.equal(label("ctrl-shift-t"), "Ctrl ⇧ T");
@@ -263,9 +263,16 @@ describe("shortcut labels", () => {
     assert.equal(label(""), "");
     assert.equal(label(undefined), "");
   });
+
+  it("keeps the forked menus' and status bar's copies of the formatter identical", () => {
+    const formatter = (path) => mods(path).match(/^(?:export )?(function formatShortcut\(.*?^\})/ms)?.[1];
+    const source = formatter("projects/membership.js");
+    assert.ok(source);
+    for (const path of ["menu-org/main.js", "new-menu-org/main.js", "status/main.js"]) assert.equal(formatter(path), source, path);
+  });
 });
 
-describe("favicon from a site", () => {
+describe("projects: favicon from a site", () => {
   it("finds a page's icons, SVG first and the opaque apple-touch one last, with hrefs made absolute", async () => {
     const { iconCandidates } = await import("../mods/projects/store.js");
     const html = `<head>

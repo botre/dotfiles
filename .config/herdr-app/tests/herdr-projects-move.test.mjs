@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { loadMods, plain } from "./mod-source.mjs";
+import { builders, loadMods, namedTheme, plain } from "./mod-source.mjs";
 
 const ONE = "github.com/o/one";
 const TWO = "github.com/o/two";
@@ -10,23 +10,13 @@ const LIST = [
   { id: "github.com/o/gone", name: "Gone", icon: {}, deleted: true, updated_at: 1 },
 ];
 
-// Elements that record their builder calls; `when` applies its callback.
-const element = (kind) => {
-  const calls = [{ kind }];
-  const proxy = new Proxy({}, { get: (_, name) => name === "calls" ? calls : (...args) => {
-    if (name === "when") return args[0] ? args[1](proxy) : proxy;
-    calls.push([name, ...args.map((x) => x?.calls ?? (Array.isArray(x) ? x.map((y) => y?.calls ?? y) : x))]);
-    return proxy;
-  } });
-  return proxy;
-};
-const t = new Proxy({}, { get: (_, name) => `#${String(name)}` });
+const t = namedTheme;
 
-describe("move to project helpers", () => {
+describe("projects: move to project helpers", () => {
   const evaluate = loadMods(["projects/membership.js"]);
   const run = (expression, values) => plain(evaluate(`(${expression})`, values));
 
-  it("draws a favicon once downloaded, else the emoji as text, else a letter tile, and nothing for General", () => {
+  it("draws a favicon once downloaded, else the emoji as text, else a letter tile, and nothing for Scratch", () => {
     const favicons = { "https://two.example": "data/projects/favicons/abc.png" };
     assert.deepEqual(run("projectIcon(p, favicons)", { p: LIST[0], favicons }), { favicon: "data/projects/favicons/abc.png" });
     assert.deepEqual(run("projectIcon(p, {})", { p: { ...LIST[0], icon: { favicon: "https://two.example", emoji: "x" } } }), { emoji: "x" });
@@ -37,7 +27,7 @@ describe("move to project helpers", () => {
     assert.equal(run("projectIcon(generalProject(), {})"), null);
   });
 
-  it("labels every terminal of the tab with the project, and removes the label for General", () => {
+  it("labels every terminal of the tab with the project, and removes the label for Scratch", () => {
     const panes = [
       { tab: "tb1", terminal: "t1" }, { tab: "tb1", terminal: "t2" }, { tab: "tb1", terminal: null, mod: "files" },
       { tab: "tb2", terminal: "t3" },
@@ -47,7 +37,7 @@ describe("move to project helpers", () => {
     assert.deepEqual(run("moveCommands(panes, 'tb9', id)", { panes, id: ONE }), []);
   });
 
-  it("lists General, then the live projects by name, in a popup sized to them", () => {
+  it("lists Scratch, then the live projects by name, in a popup sized to them", () => {
     assert.deepEqual(run("pickerProjects(list).map((p) => p.name)", { list: LIST }), ["Scratch", "One", "Two"]);
     const o = run("pickerOverlay('tb1', list)", { list: LIST });
     assert.deepEqual(o, { mod: "projects", kind: "popup", width: 260, height: o.height, props: { picker: "tb1" } });
@@ -63,13 +53,12 @@ describe("move to project helpers", () => {
   });
 });
 
-describe("move to project", () => {
+describe("projects: move to project", () => {
   const setup = ({ panes = [{ tab: "tb1", terminal: "t1" }, { tab: "tb1", terminal: "vps/t2" }], fail = false, labels = {}, git = { code: 1, stdout: "", stderr: "" } } = {}) => {
     const shared = { "projects.list": LIST, "projects.selected": TWO, "projects.favicons": {} };
     const hcCalls = [], notes = [], ran = [], closed = [], opened = [], execs = [];
     const evaluate = loadMods(["projects/membership.js", "projects/store.js", "projects/start.js", "projects/main.js"], {
-      div: () => element("div"), h_flex: () => element("h_flex"), v_flex: () => element("v_flex"),
-      svg: (path) => element(`svg ${path}`), image: (path) => element(`image ${path}`),
+      ...builders,
       theme: () => t, shared: (key) => shared[key], setShared: (key, value) => { shared[key] = value; },
       panes: () => panes, spaces: () => [{ id: "sp1", tabs: [{ id: "tb1" }, { id: "tb2" }] }],
       terminals: () => panes.map((p) => ({ address: p.terminal, labels: labels[p.terminal] ?? {} })),
@@ -93,7 +82,7 @@ describe("move to project", () => {
     assert.deepEqual(plain(notes), [{ title: "Moved to One", level: "success", timeout: 3000 }]);
   });
 
-  it("removes the label for General, shown at once as pending", async () => {
+  it("removes the label for Scratch, shown at once as pending", async () => {
     const { view, shared, hcCalls, notes } = setup();
     await view.moveTab("tb1", "general");
     assert.deepEqual(plain(hcCalls), [["label", "t1", "project="], ["label", "vps/t2", "project="]]);
@@ -126,13 +115,13 @@ describe("move to project", () => {
     const tree = view.renderPicker(p);
     const text = JSON.stringify(tree.calls);
     for (const s of ["Move to project", "Scratch", "One", "Two"]) assert.ok(text.includes(JSON.stringify(s)), s);
-    assert.match(text, /svg mods\/projects\/hash\.svg/, "General's icon");
+    assert.match(text, /svg mods\/projects\/hash\.svg/, "Scratch's icon");
     assert.ok(text.includes(JSON.stringify("\u{1F680}")), "an emoji draws as text");
     assert.equal((text.match(/check\.svg/g) ?? []).length, 1);
     const handler = tree.calls.find((c) => c[0] === "on_key_down")[1];
     const cx = { stop_propagation() {}, notify() {} };
     handler({ key: "down" }, cx);
-    assert.equal(view.at, 0, "down wraps to General");
+    assert.equal(view.at, 0, "down wraps to Scratch");
     handler({ key: "down" }, cx);
     handler({ key: "enter" }, cx);
     assert.deepEqual(closed, ["o1"]);
@@ -176,7 +165,7 @@ describe("move to project", () => {
     assert.ok(JSON.stringify(tree.calls).includes(JSON.stringify("New project from this tab…")));
     const handler = tree.calls.find((c) => c[0] === "on_key_down")[1];
     const cx = { stop_propagation() {}, notify() {} };
-    // General, One, Two, then the new project row.
+    // Scratch, One, Two, then the new project row.
     for (let i = 0; i < 3; i++) handler({ key: "down" }, cx);
     handler({ key: "enter" }, cx);
     assert.deepEqual(closed, ["o1"]);

@@ -13,7 +13,7 @@ const fakeExec = (repos) => async (cmd, args, { cwd }) => {
   return { code: 1, stderr: `unexpected: ${key}` };
 };
 
-describe("worktree-org checkout folders", () => {
+describe("worktree-org: checkout folders", () => {
   const nameOf = async (folder, repos) => {
     const evaluate = loadMod("worktree-org", { exec: fakeExec(repos) });
     return (await evaluate("repoOf(folder)", { folder }))?.name;
@@ -68,7 +68,7 @@ describe("worktree-org checkout folders", () => {
   });
 });
 
-describe("worktree-org wiring", () => {
+describe("worktree-org: wiring", () => {
   it("opens the worktree-org dialog from both menus", () => {
     for (const mod of ["menu-org", "new-menu-org"]) {
       const source = modSource(`${mod}/main.js`);
@@ -85,7 +85,7 @@ describe("worktree-org wiring", () => {
   });
 });
 
-describe("worktree-org removal", () => {
+describe("worktree-org: removal", () => {
   const setup = ({ status = { code: 0, stdout: "" }, removal = { code: 0 }, list = "worktree /dev/tool\n\nworktree /w/tool/fix\nHEAD abc", live = () => [] } = {}) => {
     const calls = [];
     const evaluate = loadMod("worktree-org", {

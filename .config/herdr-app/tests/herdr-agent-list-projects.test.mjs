@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { loadMods, plain } from "./mod-source.mjs";
+import { builders, loadMods, plain } from "./mod-source.mjs";
 
 const ONE = "github.com/o/one";
 const TWO = "github.com/o/two";
@@ -12,22 +12,10 @@ const PROJECTS = [
 ];
 const CLAUDE = { key: "claude", name: "Claude Code", icon: "icons/claude.svg", tint: false, agent: true };
 
-// Elements that record their builder calls; `when` applies its callback.
-const element = (kind) => {
-  const calls = [{ kind }];
-  const proxy = new Proxy({}, { get: (_, name) => name === "calls" ? calls : (...args) => {
-    if (name === "when") return args[0] ? args[1](proxy) : proxy;
-    calls.push([name, ...args.map((x) => x?.calls ?? (Array.isArray(x) ? x.map((y) => y?.calls ?? y) : x))]);
-    return proxy;
-  } });
-  return proxy;
-};
-
-describe("agents list: project icons", () => {
+describe("agent-list: project icons", () => {
   const evaluate = loadMods(["agent-list/projects.js", "agent-list/inbox.js", "agent-list/move.js", "agent-list/main.js"], {
     machines: () => [],
-    div: () => element("div"), h_flex: () => element("h_flex"), v_flex: () => element("v_flex"),
-    svg: (path) => element(`svg ${path}`), image: (path) => element(`image ${path}`),
+    ...builders,
   });
   const favicons = { "https://two.example": "data/projects/favicons/two.png" };
   const projectOf = new Map([["t1", ONE], ["t2", TWO], ["t3", THREE], ["t4", "general"], ["t5", "github.com/o/gone"]]);
@@ -43,7 +31,7 @@ describe("agents list: project icons", () => {
     assert.match(tile.color, /^#[0-9a-f]{6}$/);
   });
 
-  it("keeps the program icon in General, for a gone project, and while a favicon downloads", () => {
+  it("keeps the program icon in Scratch, for a gone project, and while a favicon downloads", () => {
     assert.deepEqual(pick("t4"), { program: CLAUDE });
     assert.deepEqual(pick("t5"), { program: CLAUDE });
     assert.deepEqual(pick("t9"), { program: CLAUDE });
@@ -61,13 +49,12 @@ describe("agents list: project icons", () => {
   });
 });
 
-describe("agents list: move to project", () => {
+describe("agent-list: move to project", () => {
   const setup = () => {
     const overlays = [], closed = [], store = { "projects.list": PROJECTS };
     const evaluate = loadMods(["agent-list/projects.js", "agent-list/inbox.js", "agent-list/move.js", "agent-list/main.js"], {
     machines: () => [],
-      div: () => element("div"), h_flex: () => element("h_flex"), v_flex: () => element("v_flex"),
-      svg: (path) => element(`svg ${path}`), image: (path) => element(`image ${path}`),
+      ...builders,
       terminals: () => [{ address: "t1", labels: {} }],
       panes: () => [{ pane: "p1", tab: "tb1", terminal: "t1" }],
       spaces: () => [{ id: "sp1", tabs: [{ id: "tb1" }] }],

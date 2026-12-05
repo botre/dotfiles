@@ -80,7 +80,7 @@ describe("quota", () => {
   });
 });
 
-describe("quota pace", () => {
+describe("quota: pace", () => {
   it("puts the ideal use at how far the window has run", () => {
     const evaluate = loadMod("quota", { shared: () => undefined, setShared: () => {} });
     const now = Date.now();
@@ -107,7 +107,7 @@ describe("quota pace", () => {
   });
 });
 
-describe("quota window pick", () => {
+describe("quota: window pick", () => {
   const p = { name: "Claude", windows: [{ label: "wk", pct: 64 }, { label: "Fable wk", pct: 4 }] };
   const pick = (store) => loadMod("quota", { shared: (k) => store[k], setShared: (k, v) => { store[k] = v; } });
 
