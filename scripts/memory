@@ -22,7 +22,7 @@ echo "Configuring earlyoom..."
 # at whitespace without unquoting, so the pattern holds no spaces or quotes.
 # falcon-sensor-b and falcond are the CrowdStrike agent.
 avoid='^(systemd|gnome-shell|Xwayland|gdm|ghostty|herdr-core|sshd|falcon-sensor-b|falcond|clamd|memory-warning)$'
-echo "EARLYOOM_ARGS=\"-m 4 -s 10 -r 3600 --avoid $avoid\"" |
+echo "EARLYOOM_ARGS=\"-m 2 -s 10 -r 3600 --avoid $avoid\"" |
     sudo tee /etc/default/earlyoom > /dev/null
 sudo systemctl enable earlyoom.service
 sudo systemctl restart earlyoom.service

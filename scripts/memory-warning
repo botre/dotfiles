@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Warn on the desktop before memory runs out, and say what the OOM killers kill."""
+"""Warn on the desktop before memory runs out, offer to stop the biggest process,
+and say what the OOM killers kill."""
 
 import os
 import re
 import select
+import signal
 import subprocess
 import time
 
@@ -12,8 +14,12 @@ WARN_BELOW = 0.15
 CRITICAL_BELOW = 0.08
 RECOVER_ABOVE = 0.20
 THRASH_PRESSURE = 20.0
+FORCE_AFTER = 10
 INTERPRETERS = {"node", "python", "python3", "bun", "deno", "java", "ruby"}
 PAGE_SIZE = os.sysconf("SC_PAGE_SIZE")
+# Keep in step with the earlyoom avoid list in scripts/memory.
+PROTECTED = re.compile(r"^(systemd|gnome-shell|Xwayland|gdm|ghostty|herdr-core|sshd"
+                       r"|falcon-sensor-b|falcond|clamd|memory-warning)$")
 
 KERNEL_KILL = re.compile(r"^Out of memory: Killed process \d+ \((.*?)\).*?anon-rss:(\d+)kB")
 EARLYOOM_KILL = re.compile(r'^sending (SIG\w+) to process \d+ uid \d+ "(.*?)": .*?VmRSS (\d+) MiB')
@@ -35,61 +41,143 @@ def pressure():
     return float(some[1].split("=")[1])
 
 
-def label(pid):
-    """Name a process the way a person would recognise it, e.g. `node vitest`."""
-    try:
-        with open(f"/proc/{pid}/cmdline", "rb") as f:
-            argv = [a.decode(errors="replace") for a in f.read().split(b"\0") if a]
-    except OSError:
-        return None
-    if not argv:
-        return None
-    name = os.path.basename(argv[0].split(" ")[0])
-    if name in INTERPRETERS:
-        script = next((a for a in argv[1:] if not a.startswith("-")), None)
-        if script:
-            name = f"{name} {os.path.basename(script)[:30]}"
-    return name
-
-
-def top_users(count=3):
-    usage = {}
-    for pid in os.listdir("/proc"):
-        if not pid.isdigit():
-            continue
-        try:
-            with open(f"/proc/{pid}/statm") as f:
-                rss = int(f.read().split()[1]) * PAGE_SIZE
-        except (OSError, IndexError, ValueError):
-            continue
-        name = label(pid) if rss else None
-        if name:
-            usage[name] = usage.get(name, 0) + rss
-    top = sorted(usage.items(), key=lambda item: item[1], reverse=True)[:count]
-    return "\n".join(f"{name}  {gb(rss)}" for name, rss in top)
-
-
 def gb(size):
     return f"{size / 1024**3:.1f} GB"
 
 
-def notify(summary, body, urgency, replace_id=0):
-    command = ["notify-send", "--print-id", "--app-name=Memory", "--icon=dialog-warning",
-               f"--urgency={urgency}", summary, body]
-    if replace_id:
-        command.insert(1, f"--replace-id={replace_id}")
-    try:
-        result = subprocess.run(command, capture_output=True, text=True, timeout=10)
-        return int(result.stdout.strip())
-    except (OSError, subprocess.SubprocessError, ValueError):
-        return replace_id
+class Process:
+    def __init__(self, pid):
+        self.pid = int(pid)
+        with open(f"/proc/{pid}/stat") as f:
+            stat = f.read()
+        self.comm = stat[stat.index("(") + 1:stat.rindex(")")]
+        # The start time tells this process apart from a later one with the same pid.
+        self.start = stat[stat.rindex(")") + 2:].split()[19]
+        with open(f"/proc/{pid}/statm") as f:
+            self.rss = int(f.read().split()[1]) * PAGE_SIZE
+        self.uid = os.stat(f"/proc/{pid}").st_uid
+        self.label = self._label() if self.rss else None
+
+    def _label(self):
+        """Name the process the way a person would recognise it, e.g. `node vitest`."""
+        with open(f"/proc/{self.pid}/cmdline", "rb") as f:
+            argv = [a.decode(errors="replace") for a in f.read().split(b"\0") if a]
+        if not argv:
+            return None
+        name = os.path.basename(argv[0].split(" ")[0])
+        if name in INTERPRETERS:
+            if inline := next((a for a in argv[1:] if a in ("-c", "-e", "--eval")), None):
+                return f"{name} {inline}"
+            script = next((a for a in argv[1:] if not a.startswith("-")), None)
+            if script:
+                name = f"{name} {os.path.basename(script)[:30]}"
+        return name
+
+    def stoppable(self):
+        return (self.uid == os.getuid() and self.pid != os.getpid()
+                and not PROTECTED.match(self.comm))
+
+    def alive(self):
+        try:
+            with open(f"/proc/{self.pid}/stat") as f:
+                stat = f.read()
+        except OSError:
+            return False
+        return stat[stat.rindex(")") + 2:].split()[19] == self.start
+
+    def signal(self, sig):
+        if self.alive():
+            try:
+                os.kill(self.pid, sig)
+            except ProcessLookupError:
+                pass
 
 
-def close(notification_id):
-    subprocess.run(["gdbus", "call", "--session", "--dest", "org.freedesktop.Notifications",
-                    "--object-path", "/org/freedesktop/Notifications",
-                    "--method", "org.freedesktop.Notifications.CloseNotification",
-                    str(notification_id)], capture_output=True, timeout=10, check=False)
+def processes():
+    found = []
+    for pid in os.listdir("/proc"):
+        if pid.isdigit():
+            try:
+                process = Process(pid)
+            except (OSError, ValueError, IndexError):
+                continue
+            if process.label:
+                found.append(process)
+    return found
+
+
+def summary(found, count=3):
+    usage = {}
+    for process in found:
+        usage[process.label] = usage.get(process.label, 0) + process.rss
+    top = sorted(usage.items(), key=lambda item: item[1], reverse=True)[:count]
+    return "\n".join(f"{label}  {gb(rss)}" for label, rss in top)
+
+
+class Notification:
+    """One desktop notification, kept up to date in place, with optional buttons."""
+
+    def __init__(self):
+        self.id = 0
+        self.waiter = None
+        self.buffer = b""
+        self.actions = {}
+
+    def show(self, title, body, urgency, actions=()):
+        self.stop_waiting()
+        command = ["notify-send", "--print-id", "--app-name=Memory", "--icon=dialog-warning",
+                   f"--urgency={urgency}"]
+        if self.id:
+            command.append(f"--replace-id={self.id}")
+        self.actions = {}
+        for key, (label, callback) in enumerate(actions):
+            command.append(f"--action=a{key}={label}")
+            self.actions[f"a{key}"] = callback
+        command += [title, body]
+        try:
+            self.waiter = subprocess.Popen(command, stdout=subprocess.PIPE,
+                                           stderr=subprocess.DEVNULL)
+        except OSError:
+            return
+        self.buffer = b""
+        # notify-send prints the id at once, then waits for a click only if there are buttons.
+        ready, _, _ = select.select([self.waiter.stdout], [], [], 10)
+        if ready:
+            self.read()
+
+    def read(self):
+        chunk = os.read(self.waiter.stdout.fileno(), 4096)
+        if not chunk:
+            self.waiter.wait()
+            self.waiter = None
+            return
+        self.buffer += chunk
+        *lines, self.buffer = self.buffer.split(b"\n")
+        for line in (l.decode().strip() for l in lines):
+            if line.isdigit():
+                self.id = int(line)
+            elif callback := self.actions.pop(line, None):
+                callback()
+
+    def stop_waiting(self):
+        if self.waiter and self.waiter.poll() is None:
+            self.waiter.terminate()
+            self.waiter.wait()
+        self.waiter = None
+
+    def close(self):
+        self.stop_waiting()
+        if self.id:
+            subprocess.run(["gdbus", "call", "--session", "--dest", "org.freedesktop.Notifications",
+                            "--object-path", "/org/freedesktop/Notifications",
+                            "--method", "org.freedesktop.Notifications.CloseNotification",
+                            str(self.id)], capture_output=True, timeout=10, check=False)
+        self.id = 0
+
+
+def open_system_monitor():
+    subprocess.Popen(["gnome-system-monitor", "--show-processes-tab"],
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
 
 
 def follow_kills():
@@ -100,16 +188,12 @@ def follow_kills():
         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
 
 
-def report_kill(line, kill_id):
+def parse_kill(line):
     if match := KERNEL_KILL.match(line):
-        name, size = match[1], int(match[2]) * 1024
-        how = "The kernel OOM killer stopped it."
-    elif match := EARLYOOM_KILL.match(line):
-        name, size = match[2], int(match[3]) * 1024**2
-        how = f"earlyoom sent it {match[1]}."
-    else:
-        return kill_id
-    return notify(f"Killed {name} ({gb(size)}) to free memory", how, "critical", kill_id)
+        return match[1], int(match[2]) * 1024, "The kernel OOM killer stopped it."
+    if match := EARLYOOM_KILL.match(line):
+        return match[2], int(match[3]) * 1024**2, f"earlyoom sent it {match[1]}."
+    return None
 
 
 def level_for(available, stall):
@@ -120,45 +204,85 @@ def level_for(available, stall):
     return 0
 
 
-def main():
-    total = meminfo()["MemTotal"]
-    level = warn_id = kill_id = 0
-    follower, pending = follow_kills(), b""
-    next_check = 0.0
+class Watcher:
+    def __init__(self):
+        self.total = meminfo()["MemTotal"]
+        self.level = 0
+        self.warning = Notification()
+        self.kill = Notification()
+        self.stopping = None
+        self.force_at = 0.0
+        self.follower, self.pending = follow_kills(), b""
 
-    while True:
-        if follower.poll() is not None:
-            time.sleep(INTERVAL)
-            follower, pending = follow_kills(), b""
+    def warn(self, current, info):
+        found = processes()
+        title = "Memory almost full" if current == 2 else "Memory getting low"
+        actions = []
+        biggest = max((p for p in found if p.stoppable()), key=lambda p: p.rss, default=None)
+        if biggest:
+            actions.append((f"Stop {biggest.label} ({gb(biggest.rss)})",
+                            lambda: self.stop(biggest)))
+        actions.append(("Open System Monitor", open_system_monitor))
+        self.warning.show(f"{title}: {gb(info['MemAvailable'])} left", summary(found),
+                          "critical" if current == 2 else "normal", actions)
 
-        ready, _, _ = select.select([follower.stdout], [], [], max(0.0, next_check - time.monotonic()))
-        if ready:
-            chunk = os.read(follower.stdout.fileno(), 65536)
-            pending += chunk
-            *lines, pending = pending.split(b"\n")
-            for line in lines:
-                kill_id = report_kill(line.decode(errors="replace"), kill_id)
+    def stop(self, process):
+        process.signal(signal.SIGTERM)
+        self.stopping, self.force_at = process, time.monotonic() + FORCE_AFTER
 
-        if time.monotonic() < next_check:
-            continue
-        next_check = time.monotonic() + INTERVAL
+    def check_stopping(self):
+        process, self.stopping = self.stopping, None
+        if not process.alive():
+            return
+        self.kill.show(f"{process.label} has not stopped",
+                       f"It ignored the request {FORCE_AFTER} seconds ago.", "critical",
+                       [(f"Force stop {process.label}", lambda: process.signal(signal.SIGKILL))])
 
+    def on_log(self, chunk):
+        self.pending += chunk
+        *lines, self.pending = self.pending.split(b"\n")
+        for line in lines:
+            if killed := parse_kill(line.decode(errors="replace")):
+                name, size, how = killed
+                self.kill.show(f"Killed {name} ({gb(size)}) to free memory", how, "critical")
+
+    def check_memory(self):
         info = meminfo()
-        available = info["MemAvailable"] / total
-        stall = pressure()
-        current = level_for(available, stall)
+        available = info["MemAvailable"] / self.total
+        current = level_for(available, pressure())
+        if current > self.level:
+            self.warn(current, info)
+            self.level = current
+        elif self.level and available > RECOVER_ABOVE:
+            self.warning.close()
+            self.level = 0
 
-        if current > level:
-            free = gb(info["MemAvailable"])
-            if current == 2:
-                warn_id = notify(f"Memory almost full: {free} left", top_users(), "critical", warn_id)
-            else:
-                warn_id = notify(f"Memory getting low: {free} left", top_users(), "normal", warn_id)
-            level = current
-        elif level and available > RECOVER_ABOVE:
-            close(warn_id)
-            level = warn_id = 0
+    def run(self):
+        next_check = 0.0
+        while True:
+            if self.follower.poll() is not None:
+                time.sleep(INTERVAL)
+                self.follower, self.pending = follow_kills(), b""
+
+            sources = {self.follower.stdout: lambda: self.on_log(
+                os.read(self.follower.stdout.fileno(), 65536))}
+            for notification in (self.warning, self.kill):
+                if notification.waiter:
+                    sources[notification.waiter.stdout] = notification.read
+
+            deadline = min(next_check, self.force_at if self.stopping else next_check)
+            ready, _, _ = select.select(list(sources), [], [],
+                                        max(0.0, deadline - time.monotonic()))
+            for source in ready:
+                sources[source]()
+
+            now = time.monotonic()
+            if self.stopping and now >= self.force_at:
+                self.check_stopping()
+            if now >= next_check:
+                next_check = now + INTERVAL
+                self.check_memory()
 
 
 if __name__ == "__main__":
-    main()
+    Watcher().run()
