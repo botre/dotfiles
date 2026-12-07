@@ -154,6 +154,18 @@ describe("projects", () => {
     assert.deepEqual(run("tabsToAppend(spaces, panes, fresh, new Set(['x']))", { spaces, panes, fresh }), []);
   });
 
+  it("doesn't take a restored tab for a new one while core hasn't listed its terminal", () => {
+    // Herdr has the panes, but core's terminal list is still empty or partial.
+    const now = 1_000_000_000;
+    const panes = [{ tab: "a", terminal: "old1" }, { tab: "b", terminal: "new1" }];
+    const listed = new Map([["new1", { address: "new1", created_ms: now - 1000 }]]);
+    assert.equal(evaluate("freshTerminals(new Set(), new Set([null]), panes, new Map(), now).size", { panes, now }), 0);
+    assert.deepEqual([...evaluate("freshTerminals(new Set(), new Set([null]), panes, listed, now)", { panes, listed, now })], ["new1"]);
+    // Once core lists the old one, its age shows it isn't new.
+    const all = new Map([...listed, ["old1", { address: "old1", created_ms: now - 7 * 24 * 3600 * 1000 }]]);
+    assert.equal(evaluate("freshTerminals(new Set(['new1']), new Set([null]), panes, all, now).size", { panes, all, now }), 0);
+  });
+
   it("shows every tab under All and stays on All when focus moves", () => {
     const spaces = [{ id: "s1", tabs: [{ id: "t1" }, { id: "t2" }] }, { id: "s2", machine: "vps", tabs: [{ id: "vps/t3" }] }];
     const tabProject = new Map([["t1", "general"], ["t2", "github.com/o/x"], ["vps/t3", "github.com/o/y"]]);

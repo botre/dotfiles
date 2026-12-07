@@ -126,9 +126,13 @@ export const FRESH_MS = 2 * 60 * 1000;
 // on the first look; terms: address -> terminal, with created_ms.
 export function freshTerminals(seen, readyBefore, panes, terms = null, now = Date.now()) {
   if (!seen) return new Set();
+  // A terminal core hasn't listed yet isn't known to be new: after a restart Herdr can see the
+  // panes before core lists their terminals, and those are old tabs (observe() looks again).
   const recent = (address) => {
-    const created = terms?.get(address)?.created_ms;
-    return typeof created !== "number" || now - created < FRESH_MS;
+    if (!terms) return true;
+    const term = terms.get(address);
+    if (!term) return false;
+    return typeof term.created_ms !== "number" || now - term.created_ms < FRESH_MS;
   };
   return new Set((panes ?? []).filter((p) => p.terminal && !seen.has(p.terminal) && readyBefore.has(machineOf(p.terminal)) && recent(p.terminal)).map((p) => p.terminal));
 }
