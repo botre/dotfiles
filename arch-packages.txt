@@ -17,6 +17,7 @@ dnsmasq
 docker
 docker-buildx
 docker-compose
+earlyoom
 eza
 fastfetch
 fastlane
@@ -94,6 +95,7 @@ yamllint
 yq
 yt-dlp
 zoxide
+zram-generator
 zsh
 
 jdk17-openjdk

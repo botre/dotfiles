@@ -1,0 +1,13 @@
+[Unit]
+Description=Desktop warning before memory runs out
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+ExecStart=%h/scripts/memory-warning
+Restart=always
+RestartSec=5
+MemoryMax=64M
+
+[Install]
+WantedBy=graphical-session.target

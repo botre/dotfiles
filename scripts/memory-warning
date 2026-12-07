@@ -1,0 +1,164 @@
+#!/usr/bin/env python3
+"""Warn on the desktop before memory runs out, and say what the OOM killers kill."""
+
+import os
+import re
+import select
+import subprocess
+import time
+
+INTERVAL = 5
+WARN_BELOW = 0.15
+CRITICAL_BELOW = 0.08
+RECOVER_ABOVE = 0.20
+THRASH_PRESSURE = 20.0
+INTERPRETERS = {"node", "python", "python3", "bun", "deno", "java", "ruby"}
+PAGE_SIZE = os.sysconf("SC_PAGE_SIZE")
+
+KERNEL_KILL = re.compile(r"^Out of memory: Killed process \d+ \((.*?)\).*?anon-rss:(\d+)kB")
+EARLYOOM_KILL = re.compile(r'^sending (SIG\w+) to process \d+ uid \d+ "(.*?)": .*?VmRSS (\d+) MiB')
+
+
+def meminfo():
+    info = {}
+    with open("/proc/meminfo") as f:
+        for line in f:
+            key, value = line.split(":", 1)
+            info[key] = int(value.split()[0]) * 1024
+    return info
+
+
+def pressure():
+    """Share of the last 10 seconds in which some task stalled on memory."""
+    with open("/proc/pressure/memory") as f:
+        some = f.readline().split()
+    return float(some[1].split("=")[1])
+
+
+def label(pid):
+    """Name a process the way a person would recognise it, e.g. `node vitest`."""
+    try:
+        with open(f"/proc/{pid}/cmdline", "rb") as f:
+            argv = [a.decode(errors="replace") for a in f.read().split(b"\0") if a]
+    except OSError:
+        return None
+    if not argv:
+        return None
+    name = os.path.basename(argv[0].split(" ")[0])
+    if name in INTERPRETERS:
+        script = next((a for a in argv[1:] if not a.startswith("-")), None)
+        if script:
+            name = f"{name} {os.path.basename(script)[:30]}"
+    return name
+
+
+def top_users(count=3):
+    usage = {}
+    for pid in os.listdir("/proc"):
+        if not pid.isdigit():
+            continue
+        try:
+            with open(f"/proc/{pid}/statm") as f:
+                rss = int(f.read().split()[1]) * PAGE_SIZE
+        except (OSError, IndexError, ValueError):
+            continue
+        name = label(pid) if rss else None
+        if name:
+            usage[name] = usage.get(name, 0) + rss
+    top = sorted(usage.items(), key=lambda item: item[1], reverse=True)[:count]
+    return "\n".join(f"{name}  {gb(rss)}" for name, rss in top)
+
+
+def gb(size):
+    return f"{size / 1024**3:.1f} GB"
+
+
+def notify(summary, body, urgency, replace_id=0):
+    command = ["notify-send", "--print-id", "--app-name=Memory", "--icon=dialog-warning",
+               f"--urgency={urgency}", summary, body]
+    if replace_id:
+        command.insert(1, f"--replace-id={replace_id}")
+    try:
+        result = subprocess.run(command, capture_output=True, text=True, timeout=10)
+        return int(result.stdout.strip())
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return replace_id
+
+
+def close(notification_id):
+    subprocess.run(["gdbus", "call", "--session", "--dest", "org.freedesktop.Notifications",
+                    "--object-path", "/org/freedesktop/Notifications",
+                    "--method", "org.freedesktop.Notifications.CloseNotification",
+                    str(notification_id)], capture_output=True, timeout=10, check=False)
+
+
+def follow_kills():
+    """Kernel OOM kills and earlyoom's kill messages, as they are logged."""
+    return subprocess.Popen(
+        ["journalctl", "--follow", "--lines=0", "--output=cat", "--quiet",
+         "SYSLOG_IDENTIFIER=earlyoom", "+", "_TRANSPORT=kernel"],
+        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+
+
+def report_kill(line, kill_id):
+    if match := KERNEL_KILL.match(line):
+        name, size = match[1], int(match[2]) * 1024
+        how = "The kernel OOM killer stopped it."
+    elif match := EARLYOOM_KILL.match(line):
+        name, size = match[2], int(match[3]) * 1024**2
+        how = f"earlyoom sent it {match[1]}."
+    else:
+        return kill_id
+    return notify(f"Killed {name} ({gb(size)}) to free memory", how, "critical", kill_id)
+
+
+def level_for(available, stall):
+    if available < CRITICAL_BELOW or (available < WARN_BELOW and stall > THRASH_PRESSURE):
+        return 2
+    if available < WARN_BELOW:
+        return 1
+    return 0
+
+
+def main():
+    total = meminfo()["MemTotal"]
+    level = warn_id = kill_id = 0
+    follower, pending = follow_kills(), b""
+    next_check = 0.0
+
+    while True:
+        if follower.poll() is not None:
+            time.sleep(INTERVAL)
+            follower, pending = follow_kills(), b""
+
+        ready, _, _ = select.select([follower.stdout], [], [], max(0.0, next_check - time.monotonic()))
+        if ready:
+            chunk = os.read(follower.stdout.fileno(), 65536)
+            pending += chunk
+            *lines, pending = pending.split(b"\n")
+            for line in lines:
+                kill_id = report_kill(line.decode(errors="replace"), kill_id)
+
+        if time.monotonic() < next_check:
+            continue
+        next_check = time.monotonic() + INTERVAL
+
+        info = meminfo()
+        available = info["MemAvailable"] / total
+        stall = pressure()
+        current = level_for(available, stall)
+
+        if current > level:
+            free = gb(info["MemAvailable"])
+            if current == 2:
+                warn_id = notify(f"Memory almost full: {free} left", top_users(), "critical", warn_id)
+            else:
+                warn_id = notify(f"Memory getting low: {free} left", top_users(), "normal", warn_id)
+            level = current
+        elif level and available > RECOVER_ABOVE:
+            close(warn_id)
+            level = warn_id = 0
+
+
+if __name__ == "__main__":
+    main()
