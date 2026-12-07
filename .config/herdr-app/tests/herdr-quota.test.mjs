@@ -5,7 +5,6 @@ import { loadMod, plain } from "./mod-source.mjs";
 describe("quota", () => {
   const files = {
     "/home/test/.claude/.credentials.json": JSON.stringify({ claudeAiOauth: { accessToken: "c", subscriptionType: "max" } }),
-    "/home/test/.codex/auth.json": JSON.stringify({ tokens: { access_token: "x", account_id: "acct" } }),
   };
   const usage = {
     "https://api.anthropic.com/api/oauth/usage": {
@@ -15,10 +14,6 @@ describe("quota", () => {
         { group: "weekly", percent: 3, resets_at: "2026-11-10T00:00:00Z", scope: { model: { display_name: "Opus" } } },
         { group: "weekly", percent: 0, is_active: false, scope: { model: { display_name: "Haiku" } } },
       ],
-    },
-    "https://chatgpt.com/backend-api/wham/usage": {
-      plan_type: "pro",
-      rate_limit: { primary_window: { used_percent: 55, limit_window_seconds: 18000, reset_at: 1700000000 }, secondary_window: { used_percent: 9, limit_window_seconds: 604800, reset_at: 1700500000 } },
     },
   };
   const setup = ({ fail = new Set(), store = {} } = {}) => {
@@ -44,16 +39,6 @@ describe("quota", () => {
     assert.equal(requests[0].headers.Authorization, "Bearer c");
   });
 
-  it("reads Codex's windows by their length and sends the account it belongs to", async () => {
-    const { evaluate, requests } = setup();
-    const codex = plain(await evaluate("codex()"));
-    assert.equal(codex.plan, "pro");
-    assert.deepEqual(codex.windows.map((w) => [w.label, w.pct, w.resets]), [
-      ["5h", 55, new Date(1700000000 * 1000).toISOString()], ["wk", 9, new Date(1700500000 * 1000).toISOString()],
-    ]);
-    assert.equal(requests[0].headers["ChatGPT-Account-Id"], "acct");
-  });
-
   it("asks nothing for a signed-out or expired Claude login", async () => {
     const saved = files["/home/test/.claude/.credentials.json"];
     try {
@@ -67,16 +52,15 @@ describe("quota", () => {
   });
 
   it("keeps a provider's last good windows when it fails, with the error", async () => {
-    const old = { name: "Codex", plan: "pro", windows: [{ label: "5h", pct: 20 }], at: 1 };
-    const store = { "quota.data": { providers: [old] } };
-    const { evaluate } = setup({ fail: new Set(["https://chatgpt.com/backend-api/wham/usage"]), store });
+    const old = { name: "Claude", plan: "max", windows: [{ label: "5h", pct: 20 }], at: 1 };
+    const store = { "quota.data": { providers: [old, { name: "Codex", windows: [] }] } };
+    const { evaluate } = setup({ fail: new Set(["https://api.anthropic.com/api/oauth/usage"]), store });
     const tasks = [];
     const cx = { spawn: (f) => tasks.push(f(cx)), notify() {} };
     evaluate("new Quota()").refresh(cx);
     await Promise.all(tasks);
-    const [claude, codex] = plain(store["quota.data"].providers);
-    assert.equal(claude.windows.length, 3);
-    assert.deepEqual(codex, { ...old, error: "HTTP 503" });
+    // Only providers still asked stay: a dropped one's old windows go.
+    assert.deepEqual(plain(store["quota.data"].providers), [{ ...old, error: "HTTP 503" }]);
   });
 });
 

@@ -1,4 +1,4 @@
-// Plan usage for Claude Code and Codex in the status bar: one limit window per
+// Plan usage for Claude Code in the status bar: one limit window per
 // provider, coloured by pace, with a tick for how far the window has run. A hover
 // opens every window; a click on one shows it in the bar. Reads each CLI's own OAuth token and asks that
 // vendor's usage endpoint; never refreshes or writes a token.
@@ -46,29 +46,6 @@ async function claude() {
     });
   }
   return { name: "Claude", plan: c.subscriptionType, windows };
-}
-
-async function codex() {
-  const a = (await json(`${home()}/.codex/auth.json`))?.tokens;
-  if (!a?.access_token) return { name: "Codex", error: "signed out" };
-  const headers = { Authorization: `Bearer ${a.access_token}`, Accept: "application/json" };
-  if (a.account_id) headers["ChatGPT-Account-Id"] = a.account_id;
-  const r = await fetch("https://chatgpt.com/backend-api/wham/usage", { headers });
-  if (!r.ok) return { name: "Codex", error: `HTTP ${r.status}` };
-  const d = await r.json();
-  const windows = [];
-  for (const w of [d.rate_limit?.primary_window, d.rate_limit?.secondary_window]) {
-    if (!w) continue;
-    const short = w.limit_window_seconds <= 5 * 3600;
-    windows.push({
-      label: short ? "5h" : "wk",
-      long: short ? "5 hours" : "Week",
-      pct: w.used_percent,
-      resets: new Date(w.reset_at * 1000).toISOString(),
-      secs: w.limit_window_seconds,
-    });
-  }
-  return { name: "Codex", plan: d.plan_type, windows };
 }
 
 // The picked window, or the first when nothing is picked or the pick is gone.
@@ -129,7 +106,7 @@ export default class Quota extends View {
     if (off()) return;
     this.tried = Date.now();
     cx.spawn(async (cx) => {
-      const providers = await Promise.all([claude().catch(failed("Claude")), codex().catch(failed("Codex"))]);
+      const providers = await Promise.all([claude().catch(failed("Claude"))]);
       // Keep the last good windows of a provider that failed this time.
       const before = shared(KEY)?.providers ?? [];
       const merged = providers.map((p) => {
