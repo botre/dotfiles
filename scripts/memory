@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+
+set -e
+
+# Undo: systemctl disable --now earlyoom, swapoff /dev/zram0, then delete the
+# files this script writes to /etc and disable the memory-warning user unit.
+
+sudo pacman -S --needed --noconfirm earlyoom zram-generator
+
+echo "Configuring zram swap..."
+# zswap would compress pages a second time on their way into zram.
+echo "w- /sys/module/zswap/parameters/enabled - - - - N" |
+    sudo tee /etc/tmpfiles.d/zswap.conf > /dev/null
+sudo systemd-tmpfiles --create /etc/tmpfiles.d/zswap.conf
+printf '[zram0]\nzram-size = ram / 4\ncompression-algorithm = zstd\n' |
+    sudo tee /etc/systemd/zram-generator.conf > /dev/null
+sudo systemctl daemon-reload
+sudo systemctl start systemd-zram-setup@zram0.service
+
+echo "Configuring earlyoom..."
+# Matched against the 15-character process name. systemd splits the arguments
+# at whitespace without unquoting, so the pattern holds no spaces or quotes.
+# falcon-sensor-b and falcond are the CrowdStrike agent.
+avoid='^(systemd|gnome-shell|Xwayland|gdm|ghostty|herdr-core|sshd|falcon-sensor-b|falcond|clamd|memory-warning)$'
+echo "EARLYOOM_ARGS=\"-m 4 -s 10 -r 3600 --avoid $avoid\"" |
+    sudo tee /etc/default/earlyoom > /dev/null
+sudo systemctl enable earlyoom.service
+sudo systemctl restart earlyoom.service
+
+echo "Enabling the memory warning..."
+systemctl --user daemon-reload
+systemctl --user enable --now memory-warning.service

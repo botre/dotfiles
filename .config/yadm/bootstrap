@@ -15,6 +15,7 @@ fi
 
 if [ -f /etc/arch-release ]; then
     scripts/arch-applications
+    scripts/memory
 fi
 
 if command -v gnome-shell &> /dev/null; then
