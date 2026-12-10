@@ -74,12 +74,25 @@ terminal:
   - ✅ "Let's move this check before the DB call, so we fail fast."
   - ❌ "Move this check before the DB call."
 - When unsure, ask instead: "Could `user` be null here?"
-- Only label comments when it matters: prefix `blocking:` for must-fix items and `nit:` for
-  trivial ones. Everything else needs no label.
+- Never prefix comments with labels such as `blocking:` or `nit:`. Let the wording carry
+  the weight instead:
+  - A must-fix comment states the problem and its consequence: "Let's move this check
+    before the DB call, since a null `user` crashes the handler."
+  - An optional comment uses a softer question: "Could we inline this helper? It has one
+    caller."
 - Comment on the code, never the author. Avoid "you should", "just", "simply", "obviously",
   "why didn't you".
 - Include a code suggestion when the fix is a few lines.
 - No filler praise or apologies. A single genuine compliment is fine when earned.
+
+## Draft PRs
+
+- Check whether a PR is a draft (`gh pr view <pr> --json isDraft`) before posting to it.
+- On a draft PR, review freely but post nothing to GitHub without confirmation. That covers
+  inline comments, review summaries, approvals, change requests, and plain PR comments.
+  Show the findings in chat instead.
+- Each post on a draft needs its own confirmation. An earlier yes on the same PR does not
+  carry over to a later review or comment.
 
 ## GitHub media
 
