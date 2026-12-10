@@ -1,5 +1,6 @@
 # Taps
 tap "anomalyco/tap"
+tap "facebook/fb"
 tap "timescam/tap"
 
 # Binaries
@@ -54,6 +55,10 @@ brew "tree"
 brew "tree-sitter-cli"
 brew "unzip"
 brew "uv"
+# idb (https://fbidb.io) drives iOS simulators and devices. The companion lives in
+# Facebook's tap, and the idb client is a Python package. It sits after uv, which
+# installs the client.
+brew "facebook/fb/idb-companion", trusted: true, postinstall: "${HOMEBREW_PREFIX}/bin/uv tool install --python 3.11 fb-idb"
 brew "watch"
 brew "watchman"
 brew "wget"
