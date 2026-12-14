@@ -67,11 +67,13 @@ function carry(agent, argv) {
   const allowed = CARRY[agent] ?? {};
   const out = [];
   for (let i = 0; i < argv.length; i++) {
+    if (argv[i] === "--") break;
     const [flag, inline] = argv[i].split(FLAG_VALUE_RE);
     if (!Object.prototype.hasOwnProperty.call(allowed, flag)) continue;
     if (allowed[flag] === 0) { out.push(flag); continue; }
     const ok = (value) => (PATHS.has(flag) ? FOLDER : VALUE).test(value);
     if (allowed[flag] === 1 || inline !== undefined) {
+      if (inline === undefined && argv[i + 1]?.startsWith("-")) continue;
       const value = inline ?? argv[++i];
       if (value !== undefined && ok(value)) out.push(flag, value);
       continue;

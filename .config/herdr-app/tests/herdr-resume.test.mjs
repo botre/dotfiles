@@ -12,9 +12,21 @@ describe("resume", () => {
   it("carries every --add-dir folder and quotes it on resume", () => {
     assert.equal(evaluate('JSON.stringify(carry("claude", ["--add-dir", "/tmp/a b", "../c", "--model", "opus", "fix it"]))'), JSON.stringify(["--add-dir", "/tmp/a b", "../c", "--model", "opus"]));
     assert.equal(evaluate('JSON.stringify(carry("claude", ["--add-dir=/tmp/x"]))'), JSON.stringify(["--add-dir", "/tmp/x"]));
-    for (const bad of ["/tmp/it's", "/tmp/a\nb"]) assert.equal(evaluate(`carry("claude", ["--add-dir", ${JSON.stringify(bad)}]).length`), 0);
-    assert.equal(evaluate('carry("claude", ["constructor", "x"]).length'), 0);
     assert.equal(evaluate('command({agent:"claude",session:"s1",cwd:"/tmp/p",flags:["--add-dir","/tmp/a b"]})'), "cd '/tmp/p' && claude --add-dir '/tmp/a b' --resume s1");
+  });
+
+  it("drops unsafe folder names and inherited property names", () => {
+    assert.equal(evaluate('carry("claude", ["constructor", "x"]).length'), 0);
+    for (const bad of ["/tmp/it's", "/tmp/a\nb"]) assert.equal(evaluate(`carry("claude", ["--add-dir", ${JSON.stringify(bad)}]).length`), 0);
+  });
+
+  it("stops carrying options at the end of the command line", () => {
+    const args = ["--model", "opus", "--", "--add-dir", "/tmp/example"];
+    assert.deepEqual(plain(evaluate(`carry("claude", ${JSON.stringify(args)})`)), ["--model", "opus"]);
+  });
+
+  it("keeps a switch after an option with a missing value", () => {
+    assert.equal(evaluate('carry("codex", ["--model", "--no-daemon"]).join(" ")'), "--no-daemon");
   });
 
   it("tells a recovered shell from the old one by its start time when the pid repeats", async () => {
