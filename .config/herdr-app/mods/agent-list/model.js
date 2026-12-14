@@ -8,7 +8,6 @@ const RECAP_INTERVAL = 900000;
 export const text = (value) => typeof value === "string" ? value.replace(CONTROL, " ").trim().slice(0, 240) : "";
 export const goalTitle = (value) => text(value).replace(PREFIX, "").split(" | ")[0].trim();
 export const machineOf = (address) => address.includes("/") ? address.slice(0, address.lastIndexOf("/")) : null;
-export const directoryName = (cwd) => text(cwd).replace(/[\\/]+$/, "").split(/[\\/]/).pop() || cwd;
 
 export const sameProcess = (record, terminal) => record?.pid === terminal.foreground?.pid && record?.createdAt === terminal.created_ms;
 
@@ -71,29 +70,6 @@ export function duration(ms) {
   if (minutes < 60) return `${minutes}m`;
   const hours = Math.floor(minutes / 60);
   return `${hours}h${minutes % 60 ? ` ${minutes % 60}m` : ""}`;
-}
-
-// A short age with seconds under a minute: "12s", "4m", "1h 5m".
-export function since(ms) {
-  if (!Number.isFinite(ms)) return "";
-  return ms < 60000 ? `${Math.max(0, Math.floor(ms / 1000))}s` : duration(ms);
-}
-
-// The dim line under an activity that says where it came from and how fresh it is.
-export function activityMeta(row, now = Date.now()) {
-  const age = row.updatedAt ? ` · ${since(now - row.updatedAt)} ago` : "";
-  if (row.source === "live") return `${row.working ? "Live" : "Latest message"}${age}`;
-  if (row.freshness === "current") return `Current · ${row.source === "recap" ? "recap" : row.source === "status" ? "status report" : "agent report"}`;
-  if (row.inspectionError) return "Conversation unavailable";
-  if (row.updatedAt) return `Reported${age}${row.freshness === "outdated" ? " · conversation changed" : ""}`;
-  return "No current report";
-}
-
-export function clock(at, now = Date.now()) {
-  if (!at) return "No update yet";
-  const date = new Date(at), today = new Date(now);
-  const time = `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
-  return date.toDateString() === today.toDateString() ? time : `${date.getDate()}/${date.getMonth() + 1} ${time}`;
 }
 
 export function parseElapsed(value) {
@@ -192,13 +168,6 @@ export function activityState(terminal, record, observation, now = Date.now()) {
   };
 }
 
-// A session's goal: the agent's own, the recap's, then the first request. Not the
-// session title: the Session column shows that already, so it would only repeat.
-export function goalState(terminal, record, observation) {
-  const seen = ownObservation(terminal, observation);
-  return text(record.goal) || text(seen?.recap?.goal) || text(seen?.firstPrompt) || "No goal update yet";
-}
-
 // Recaps fill a missing goal or title. They wait for a quiet transcript after a
 // report, skip an unchanged transcript, and run at most every fifteen minutes
 // per session.
@@ -215,79 +184,15 @@ export function needsRecap(terminal, record, observation, now = Date.now()) {
   return !goalCurrent || recapWantsTitle(terminal, observation);
 }
 
-export function sessionRows(all, listed, spaces, history, panes = [], observations = {}, now = Date.now()) {
-  const byAddress = new Map(listed.map((a) => [a.address, a]));
-  const paneByAddress = new Map(panes.filter((p) => p.terminal).map((p) => [p.terminal, p]));
-  return all.filter(isAgent).map((terminal) => {
-    const agent = byAddress.get(terminal.address);
-    const pane = paneByAddress.get(terminal.address);
-    const machine = machineOf(terminal.address);
-    const qualify = (id) => id && machine ? `${machine}/${id}` : id;
-    const space = spaces.find((s) => s.id === (agent?.space ?? qualify(terminal.labels?.["herdr.space"])));
-    const tab = space?.tabs.find((t) => t.id === (agent?.tab ?? qualify(terminal.labels?.["herdr.tab"])));
-    const saved = history[terminal.address];
-    const record = sameProcess(saved, terminal) ? saved : {};
-    const observation = observations[terminal.address]?.pid === terminal.foreground?.pid ? observations[terminal.address] : null;
-    const state = activityState(terminal, record, observation, now);
-    return {
-      address: terminal.address, parent: terminal.parent, machine,
-      pane: pane?.pane ?? agent?.pane ?? null,
-      tab: tab?.id ?? pane?.tab ?? agent?.tab ?? null,
-      cwd: pane?.cwd ?? terminal.foreground?.cwd ?? terminal.cwd ?? null,
-      branch: pane?.branch ?? null,
-      name: terminal.name || tab?.name || sessionName(terminal, observation, record) || goalTitle(terminal.title) || terminal.address,
-      space: space?.name || (terminal.parent ? "Sub-agent" : "Outside spaces"),
-      status: agent?.status ?? terminal.status ?? "idle",
-      program: terminal.program,
-      goal: goalState(terminal, record, observation, tab),
-      activity: state.activity, activityAt: state.activityAt, updatedAt: state.updatedAt,
-      source: state.source, freshness: state.freshness, recapError: state.recapError, working: state.working,
-      recapPending: observation?.recap?.pendingAt && now - observation.recap.pendingAt < RECAP_PENDING,
-      conversationAt: observation?.conversationAt, inspectionError: observation?.error,
-      routingLegacy: terminal.program?.key === "codex" && !(terminal.foreground?.argv || []).includes("--no-daemon"),
-      startedAt: record.startedAt, reported: Boolean(state.source),
-    };
-  }).sort((a, b) => `${a.machine ?? ""}|${a.space}|${a.name}`.localeCompare(`${b.machine ?? ""}|${b.space}|${b.name}`));
-}
-
-export function groupSessions(rows, terminals) {
-  const nodes = new Map(rows.map((row) => [row.address, { ...row, children: [], helpers: 0 }]));
-  const byAddress = new Map(terminals.map((terminal) => [terminal.address, terminal]));
-  const roots = [];
-  for (const node of nodes.values()) {
-    let owner = null;
-    if (!node.pane && !node.tab) {
-      const seen = new Set([node.address]);
-      let address = node.address, parent = node.parent;
-      while (parent) {
-        const machine = machineOf(address);
-        const key = machine && !parent.includes("/") ? `${machine}/${parent}` : parent;
-        if (seen.has(key)) { owner = null; break; }
-        seen.add(key);
-        const ancestor = nodes.get(key);
-        if (!owner && ancestor) owner = ancestor;
-        if (ancestor?.pane || ancestor?.tab) break;
-        address = key;
-        parent = byAddress.get(key)?.parent ?? ancestor?.parent;
-      }
-    }
-    if (owner) owner.children.push(node);
-    else roots.push(node);
-  }
-  const count = (node) => {
-    node.helpers = node.children.reduce((total, child) => total + 1 + count(child), 0);
-    return node.helpers;
-  };
-  for (const root of roots) count(root);
-  return roots;
-}
-
 // Each agent's times, by address: its last activity, when its session started
 // and its last report. The bottom bar shows them for the agent in view.
-export function sessionTimes(all, listed, spaces, history, panes = [], observations = {}, now = Date.now()) {
+export function sessionTimes(all, history, observations = {}, now = Date.now()) {
   const out = {};
-  for (const row of sessionRows(all, listed, spaces, history, panes, observations, now)) {
-    out[row.address] = { activityAt: row.activityAt ?? null, startedAt: row.startedAt ?? null, updatedAt: row.updatedAt ?? null };
+  for (const terminal of all.filter(isAgent)) {
+    const saved = history[terminal.address];
+    const record = sameProcess(saved, terminal) ? saved : {};
+    const { activityAt, updatedAt } = activityState(terminal, record, ownObservation(terminal, observations[terminal.address]), now);
+    out[terminal.address] = { activityAt: activityAt ?? null, startedAt: record.startedAt ?? null, updatedAt: updatedAt ?? null };
   }
   return out;
 }

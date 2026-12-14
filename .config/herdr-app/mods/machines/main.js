@@ -9,7 +9,7 @@
 
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex, InputState, Input } from "gpui-base";
-import { theme, run, hc, props, layout, machines, spaces, shared, setShared, updates, notify, openOverlay, closeOverlay, nextCommand, checking } from "herdr";
+import { theme, run, hc, props, layout, machines, spaces, shared, setShared, updates, notify, openOverlay, closeOverlay, nextCommand, checking, window } from "herdr";
 import { machineRows, machineMenu, menuHeight, footerHeight, STATUS_WORD, FOOTER, confirmHeight } from "./model.js";
 
 const ACTION = "machines.action";
@@ -47,7 +47,7 @@ export default class Machines extends View {
     if (p.rename) return this.initRename(p, cx);
     if (checking()) return;
     cx.spawn(async (cx) => this.load(cx));
-    cx.timer.every(POLL, (cx) => cx.spawn(async (cx) => this.load(cx)));
+    cx.timer.every(POLL, (cx) => { if (window()?.visible !== false) cx.spawn(async (cx) => this.load(cx)); });
     cx.spawn(async (cx) => {
       for (;;) {
         const command = await nextCommand();
@@ -62,9 +62,10 @@ export default class Machines extends View {
     if (r?.code !== 0) return;
     try {
       const list = JSON.parse(r.stdout).machines ?? [];
-      if (JSON.stringify(list) !== JSON.stringify(shared(LIST) ?? [])) setShared(LIST, list);
+      if (JSON.stringify(list) === JSON.stringify(shared(LIST) ?? [])) return;
+      setShared(LIST, list);
+      cx.notify();
     } catch { /* the last list stays */ }
-    cx.notify();
   }
 
   // --- Actions, in the footer copy ------------------------------------------
@@ -175,14 +176,14 @@ export default class Machines extends View {
     const t = theme();
     const button = (id, text, primary, action) => h_flex().id(id).h(32).px(14).items_center().rounded(8)
       .border_1().border_color(primary ? t.solid : t.input).bg(primary ? t.solid : t.raised)
-      .text_color(primary ? t.solid_foreground : t.foreground).text_size(12.5).font_medium().cursor_pointer()
+      .text_color(primary ? t.solid_foreground : t.foreground).text_size(12).font_medium().cursor_pointer()
       .hover((s) => s.opacity(0.88)).on_click(action).child(text);
     return v_flex().id("machine-rename").track_focus(this.handle).w_full().min_h(0).p(18).bg(t.popover).text_color(t.foreground)
       .on_key_down((e, cx) => { if (e.key === "escape") { closeOverlay(p.overlay); cx.stop_propagation(); } })
       .child(h_flex().items_center().child(div().flex_1().text_size(15).font_semibold().child(`Rename ${p.rename}`))
         .child(div().text_size(11).text_color(t.dim).child("Esc")))
-      .child(div().pt(6).pb(10).text_size(11.5).text_color(t.dim).child("Addresses with the old name stop working."))
-      .child(Input.new(this.input).h(36).px(10).rounded(9).border_1().border_color(t.accent).bg(t.background).text_size(12.8).text_color(t.foreground))
+      .child(div().pt(6).pb(10).text_size(11).text_color(t.dim).child("Addresses with the old name stop working."))
+      .child(Input.new(this.input).h(36).px(10).rounded(8).border_1().border_color(t.accent).bg(t.background).text_size(12.8).text_color(t.foreground))
       .child(h_flex().pt(16).gap(8).justify_end()
         .child(button("mr-cancel", "Cancel", false, () => closeOverlay(p.overlay)))
         .child(button("mr-save", "Rename", true, () => this.rename())));
@@ -224,7 +225,7 @@ export default class Machines extends View {
       .when(collapsed, (el) => el.items_center())
       .child(group()
         .when(!collapsed, (el) => el.child(h_flex().h(FOOTER.heading).flex_none().items_end().px(8).pb(5)
-          .text_size(11.5).font_medium().text_color(t.dim).child("Machines")))
+          .text_size(11).font_medium().text_color(t.dim).child("Machines")))
         .children(rows.map((m) => {
           const word = STATUS_WORD[m.status];
           return row(`machine-${m.name ?? "here"}`, m.name === null ? "monitor" : "server", m.label, {

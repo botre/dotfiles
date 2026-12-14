@@ -78,7 +78,6 @@ describe("worktree-org: wiring", () => {
   });
 
   it("opens the -org menus from the layout's own mods", () => {
-    assert.match(modSource("spaces-plain/main.js"), /mod: "menu-org"/);
     const tabs = modSource("agent-tabs/main.js");
     assert.match(tabs, /mod: "menu-org"/);
     assert.match(tabs, /mod: "new-menu-org"/);

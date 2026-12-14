@@ -6,7 +6,7 @@
 
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { spaces, panes, agents, terminals, focused, exec, run, theme, props, shared, setShared, checking, layout } from "herdr";
+import { spaces, panes, agents, terminals, focused, exec, run, theme, props, shared, setShared, checking, layout, window } from "herdr";
 import { GENERAL, PROJECT_LIST, PROJECT_PENDING, PROJECT_ACTION, PROJECT_FAVICONS, PROJECT_DISMISSED, MAIN_STACK, MAIN_START, liveProjects, tabProjects, projectIcon, projectIconView } from "./projects.js";
 
 const EVERY = 1500;
@@ -81,7 +81,7 @@ export default class ProjectSuggest extends View {
     this.shown = null;
     this.height = 0;
     if (checking()) return;
-    cx.timer.every(EVERY, (cx) => this.look(cx));
+    cx.timer.every(EVERY, (cx) => { if (window()?.visible !== false) this.look(cx); });
   }
 
   // The folder's remote project as last read; reads it again when unknown or old.
@@ -183,7 +183,7 @@ export default class ProjectSuggest extends View {
           .rounded(6)
           .flex()
           .items_center()
-          .text_size(11.5)
+          .text_size(11)
           .cursor_pointer()
           .bg(t.solid)
           .text_color(t.solid_foreground)
@@ -195,7 +195,7 @@ export default class ProjectSuggest extends View {
           .id("project-suggest-dismiss")
           .flex_none()
           .p(4)
-          .rounded(5)
+          .rounded(6)
           .text_color(t.dim)
           .cursor_pointer()
           .hover((st) => st.bg(t.hover).text_color(t.foreground))

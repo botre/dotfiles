@@ -349,7 +349,7 @@ export default class Agents extends View {
 
   // Reads the titles of agents that report no status as hc has them, spinner and all.
   async readTitles(cx) {
-    if (this.readingTitles) return;
+    if (this.readingTitles || window()?.visible === false) return;
     this.readingTitles = true;
     try {
       const next = new Map();
@@ -805,7 +805,7 @@ export default class Agents extends View {
       .flex_none()
       .gap(0)
       .items_center()
-      .text_size(12.5)
+      .text_size(12)
       .when(on, (el) => el.bg(t.raised))
       .hover((s) => s.bg(t.hover))
       // A kept sub-agent has a pane to go to; one without only peeks.
@@ -911,7 +911,7 @@ export default class Agents extends View {
       const slot = div().id(`fold-${a.address}`).w(14).h(18).flex_none().flex().items_center().justify_center();
       const open = !this.folded.has(a.address);
       const blocked = !open && subs.some((s) => kidStatus(s.t, this.listed) === "blocked");
-      return slot.rounded(3).cursor_pointer()
+      return slot.rounded(4).cursor_pointer()
         .text_color(blocked ? t.blocked : t.dim)
         .hover((s) => s.text_color(t.foreground))
         .tooltip(open ? "Hide helpers" : `Show ${subs.length} helper${subs.length === 1 ? "" : "s"}`)
@@ -963,7 +963,7 @@ export default class Agents extends View {
         id: `ag-${a.address}`,
         icon: rowPic(a),
         name: div().min_w(0).max_w(200).truncate().text_color(woke ? t.accent : idle ? t.muted : t.foreground).child(name),
-        details: [machine && div().text_size(10).text_color(t.dim).child(machine), caret(a, subs)],
+        details: [machine && div().text_size(11).text_color(t.dim).child(machine), caret(a, subs)],
         slot: this.status(t, { ...shown, unreported: a.unreported }),
       })
         .when(a.focused, (el) => el.bg(t.selected))
@@ -1096,7 +1096,7 @@ export default class Agents extends View {
             .flex_none()
             .items_center()
             .justify_between()
-            .child(div().text_size(11.5).font_medium().text_color(t.dim).child("Agents")),
+            .child(div().text_size(11).font_medium().text_color(t.dim).child("Agents")),
         ),
       )
       .when(list.length === 0 && !collapsed && !resumable.length, (el) =>
@@ -1124,7 +1124,7 @@ export default class Agents extends View {
         .child(div()
           .id("inbox-undo")
           .px(6)
-          .rounded(5)
+          .rounded(6)
           .text_color(t.foreground)
           .cursor_pointer()
           .hover((s) => s.bg(t.hover))

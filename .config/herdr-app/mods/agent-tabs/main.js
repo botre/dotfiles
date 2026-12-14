@@ -251,7 +251,7 @@ export default class Tabs extends View {
     this.panels = savedObject(localStorage.getItem("panels"));
     this.swipe = { acc: 0, steps: 0, at: 0, last: 0 };
     // A snooze that runs out changes nothing the bar watches, so it looks again now and then.
-    cx.timer.every(15000, (cx) => cx.notify());
+    cx.timer.every(15000, (cx) => { if (window()?.visible !== false) cx.notify(); });
     cx.spawn(async (cx) => {
       for (;;) {
         const command = await nextCommand();
@@ -384,7 +384,7 @@ export default class Tabs extends View {
       const program = programs.get(c.id)?.program;
       const ink = c.active ? sheetInk ?? t.foreground : t.muted;
       const pic = programIcon(program, ink);
-      const tab = h_flex().id(`tab-${c.id}`).h(TAB_HEIGHT).px(13).gap(7).rounded_t(9).items_center().flex_none().text_size(12.5)
+      const tab = h_flex().id(`tab-${c.id}`).h(TAB_HEIGHT).px(13).gap(7).rounded_t(9).items_center().flex_none().text_size(12)
         .when(c.active, el => el.bg(sheet ?? t.background).font_medium())
         .when(!(c.active && sheet), el => el.hover(s => s.bg(t.hover)))
         .text_color(ink)
@@ -430,7 +430,7 @@ export default class Tabs extends View {
     const hiddenLeft = this.edges.left.filter((id) => ids.has(id)), hiddenRight = this.edges.right.filter((id) => ids.has(id));
     // How many tabs are off that side; a click lists them.
     const more = (side, hidden) => div().h(TAB_HEIGHT).self_end().flex_none().flex().items_center().when(side === "left", el => el.mr(4)).when(side === "right", el => el.ml(4).mr(6))
-      .child(h_flex().id(`more-${side}`).h(22).px(7).items_center().rounded(11).text_size(11.5).font_medium()
+      .child(h_flex().id(`more-${side}`).h(22).px(7).items_center().rounded_full().text_size(11).font_medium()
         .bg(t.raised).text_color(t.muted).hover(s => s.bg(t.hover).text_color(t.foreground)).cursor_pointer()
         .accessibility_label(`${hidden.length} more tabs`).tooltip(`${hidden.length} more`)
         .on_mouse_down("left", stop).on_click(() => openOverlay({ mod: "agent-tabs", kind: "popup", width: 240,

@@ -5,7 +5,7 @@
 
 import { View, div } from "gpui-kit";
 import { h_flex, v_flex, HoverCard } from "gpui-base";
-import { theme, home, readTextFile, shared, setShared, props, nextCommand } from "herdr";
+import { theme, home, readTextFile, shared, setShared, props, nextCommand, window } from "herdr";
 
 const EVERY = 5 * 60 * 1000;
 const STALE = 15 * 60 * 1000;
@@ -91,7 +91,7 @@ export default class Quota extends View {
     if (props()?.popup) return;
     // Checked often so that turning it back on refreshes stale data soon.
     cx.timer.every(30 * 1000, (cx) => {
-      if (Date.now() - (this.tried ?? 0) >= EVERY) this.refresh(cx);
+      if (window()?.visible !== false && Date.now() - (this.tried ?? 0) >= EVERY) this.refresh(cx);
     });
     this.refresh(cx);
     cx.spawn(async (cx) => {
@@ -133,7 +133,7 @@ export default class Quota extends View {
       .anchor("bottom_right").trigger(h_flex().gap(16).items_center().children(items))
       .content(this.popup(t, data).w(502).rounded(8).border(1).border_color(t.border).shadow_md());
     return h_flex().id("quota").size_full().px(14).items_center().justify_end()
-      .bg(t.chrome).text_size(11.8).text_color(t.muted)
+      .bg(t.chrome).text_size(12).text_color(t.muted)
       .child(data ? card : div().text_color(t.dim).child("Quota…"));
   }
 
@@ -153,7 +153,7 @@ export default class Quota extends View {
       const ideal = `${Math.round(elapsed(w) * 100)}%`;
       const many = p.windows.length > 1, picked = many && shown(p) === w;
       const name = h_flex().gap(5).items_center()
-        .when(many, (el) => el.child(div().size(5).flex_none().rounded(3).bg(picked ? t.foreground : t.border)))
+        .when(many, (el) => el.child(div().size(5).flex_none().rounded_full().bg(picked ? t.foreground : t.border)))
         .child(div().truncate().child(w.long));
       return row([name, bar(t, w, COLS[1], 6), `${Math.round(w.pct)}%`, ideal, gap, word, left(w.resets)],
         (i) => (i === 2 ? t.foreground : i === 0 || i === 4 ? t.muted : t.dim))
@@ -161,7 +161,7 @@ export default class Quota extends View {
           .hover((s) => s.bg(t.hover))
           .on_click(() => setShared(PICK, { ...(shared(PICK) ?? {}), [p.name]: w.label })));
     };
-    return v_flex().id("quota-popup").p(12).gap(8).bg(t.popover).text_size(12.5)
+    return v_flex().id("quota-popup").p(12).gap(8).bg(t.popover).text_size(12)
       .child(header)
       .child(div().h(1).bg(t.border))
       .children((data?.providers ?? []).map((p) =>

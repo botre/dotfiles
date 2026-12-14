@@ -106,7 +106,7 @@ export default class Mods extends View {
           this.pill(t, `herdr-${m.name}`, "Herdr's", !mine, swapTo(m.from, m.name)),
         ]);
       }))
-      .when(original.length > 0, (el) => el.child(div().px(12).pt(4).text_size(11.5).text_color(t.working)
+      .when(original.length > 0, (el) => el.child(div().px(12).pt(4).text_size(11).text_color(t.working)
         .child("The layout now differs from the dotfiles copy.")))
       .child(this.heading(t, "Herdr's"))
       .child(div().px(12).text_size(12).text_color(t.muted).child(herdr.map((m) => m.name).join(", ")))

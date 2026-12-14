@@ -105,7 +105,7 @@ export function mainChild(tabs) {
   return (tabs ?? []).length ? MAIN_TAB : MAIN_START;
 }
 
-// Letter tiles: one strong color per hue, light and dark alike (as spaces-plain).
+// Letter tiles: one strong color per hue, light and dark alike.
 const TILES = ["#22a99a", "#e3814f", "#5b8def", "#8b7cf6", "#3fae6a", "#d9649a"];
 
 // A letter tile's color: the same for a project on every machine.
@@ -173,7 +173,7 @@ export function projectIconView(ui, t, pic, size = GRID.icon) {
 export function statusGlyph(ui, t, status, waiting = false) {
   if (waiting) return ui.svg("mods/workspace-chrome/spinner.svg").size(GRID.spinner).text_color(t.working).spin(1800);
   if (status === "working") return ui.svg("mods/workspace-chrome/spinner.svg").size(GRID.spinner).text_color(t.working).spin(900);
-  if (status === "blocked") return ui.div().size(14).rounded(4).bg(`${t.blocked}26`).text_size(10.5).font_bold().text_color(t.blocked)
+  if (status === "blocked") return ui.div().size(14).rounded(4).bg(`${t.blocked}26`).text_size(11).font_bold().text_color(t.blocked)
     .flex().items_center().justify_center().child("!");
   if (status === "idle") return ui.div().size(GRID.dot).rounded(4).border(1.5).border_color(t.idle ?? t.dim);
   if (status === "done") return ui.div().size(GRID.dot).rounded(4).bg(t.done ?? t.dim);

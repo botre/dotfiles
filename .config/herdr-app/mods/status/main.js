@@ -129,12 +129,14 @@ export default class WorkspaceStatus extends View {
     this.pr = null;
     this.key = null;
     cx.timer.every(3000, (cx) => {
+      if (window()?.visible === false) return;
       const space = spaces().find((s) => s.active);
       if (space && where(space).key !== this.key) this.load(cx, space);
     });
     // The agent's times count up.
-    cx.timer.every(15000, (cx) => cx.notify());
+    cx.timer.every(15000, (cx) => { if (window()?.visible !== false) cx.notify(); });
     cx.timer.every(EVERY, (cx) => {
+      if (window()?.visible === false) return;
       const space = spaces().find((s) => s.active);
       if (space) this.load(cx, space);
     });
@@ -198,7 +200,7 @@ export default class WorkspaceStatus extends View {
     const program = focusedAgentProgram(focused(), panes(), list);
     const address = focusedAgentAddress(focused(), panes(), list);
     const times = agentTimes(address ? (shared(TIMES) ?? {})[address] : null);
-    return h_flex().size_full().px(14).gap(16).items_center().bg(t.chrome).text_size(11.8).text_color(t.muted)
+    return h_flex().size_full().px(14).gap(16).items_center().bg(t.chrome).text_size(12).text_color(t.muted)
       .child(h_flex().gap(10).items_center()
         .when(Boolean(program), (el) => el.child(div().id("agent-program").flex_none().tooltip(program.name)
           .child(BRAND[program.key] ? svg(BRAND[program.key][0]).size(13).text_color(BRAND[program.key][1]) : program.tint ? svg(program.icon).size(13).text_color(t.muted) : image(program.icon).w(13).h(13))))
@@ -209,7 +211,7 @@ export default class WorkspaceStatus extends View {
           .child(div().text_color(t.dim).child(name)).child(div().child(value))))))
       .child(div().flex_1())
       // The left side describes the focused pane; the right side is window-wide.
-      .child(h_flex().gap(6).items_center().child(div().size(6).rounded(3).bg(t.dim)).child(`${list.length} agent${list.length === 1 ? "" : "s"}`)
+      .child(h_flex().gap(6).items_center().child(div().size(6).rounded_full().bg(t.dim)).child(`${list.length} agent${list.length === 1 ? "" : "s"}`)
         .when(needs > 0, el => el.child(div().text_color(t.blocked).child(`· ${needs} ${needs === 1 ? "needs" : "need"} you`))))
       .child(div().id("palette").text_color(t.dim).on_click(() => run("app.palette")).child(this.hint(t)));
   }
