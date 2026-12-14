@@ -137,6 +137,21 @@ export function freshTerminals(seen, readyBefore, panes, terms = null, now = Dat
   return new Set((panes ?? []).filter((p) => p.terminal && !seen.has(p.terminal) && readyBefore.has(machineOf(p.terminal)) && recent(p.terminal)).map((p) => p.terminal));
 }
 
+// How long a tab waits for core to list its terminal before it counts as any other tab.
+export const UNLISTED_MS = 2000;
+
+// Terminals in panes that core hasn't listed yet: address -> when that was first seen. A new
+// tab's pane arrives a draw or two before its terminal does, and until then nothing says
+// whether the tab is new. Machines that aren't readable don't count: theirs may never come.
+export function unlistedTerminals(before, readyBefore, panes, terms, now = Date.now()) {
+  return new Map((panes ?? []).filter((p) => p.terminal && !terms.has(p.terminal) && readyBefore.has(machineOf(p.terminal)))
+    .map((p) => [p.terminal, before?.get(p.terminal) ?? now]));
+}
+
+// The tabs still waiting for that: observe() decides nothing about them yet.
+export const undecidedTabs = (unlisted, panes, now = Date.now()) =>
+  new Set((panes ?? []).filter((p) => now - (unlisted.get(p.terminal) ?? -Infinity) < UNLISTED_MS).map((p) => p.tab));
+
 // The labels to write on new terminals without one. A terminal joins its
 // tab's project when the tab had terminals before (an unlabelled tab stays
 // in Scratch), and a new tab joins the selected project.
