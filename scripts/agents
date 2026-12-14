@@ -146,6 +146,10 @@ wants() {
 # Browser profiles go on disk: /tmp is in memory on Linux.
 CHROME_TMPDIR="$HOME/.cache/chrome-devtools-mcp/tmp"
 mkdir -p "$CHROME_TMPDIR"
+# Applies ~/.config/user-tmpfiles.d daily.
+if command -v systemctl &> /dev/null; then
+    systemctl --user enable --now systemd-tmpfiles-clean.timer
+fi
 
 # local_server <name> -- <command> [args...]
 local_server() {
