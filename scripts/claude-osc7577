@@ -1,0 +1,50 @@
+#!/usr/bin/env python3
+"""Claude Code SessionStart hook: tell the terminal how to reopen this session.
+
+Sends an OSC 7577 (Program Resume) report, which Codex sends by itself. Hooks
+have no /dev/tty, so it goes to the terminal device of the claude process.
+It never sends `clear`: the terminal drops the record when claude exits.
+"""
+
+from base64 import b64encode
+from hashlib import sha256
+import json
+import os
+import subprocess
+import sys
+import time
+
+
+def claude_process(pid):
+    """The nearest claude above this hook, as (pid, terminal device), or None."""
+    while pid > 1:
+        row = subprocess.run(["ps", "-o", "ppid=,tty=,args=", "-p", str(pid)], capture_output=True, text=True).stdout.split()
+        if len(row) < 3:
+            return None
+        parent, tty, program = row[:3]
+        if os.path.basename(program) == "claude":
+            return (pid, f"/dev/{tty}") if tty.strip("?-") else None
+        pid = int(parent)
+    return None
+
+
+def report(pid, session, cwd, token, now):
+    b64 = lambda text: b64encode(text.encode()).decode()
+    argv = ",".join(map(b64, ["claude", "--resume", session]))
+    body = f"pid={pid}:time={now}:argv={argv}:cwd={b64(cwd)}"
+    return f"\033]7577;{body}:mac={sha256(f'{body}:{token}'.encode()).hexdigest()}\033\\"
+
+
+def main():
+    token = os.environ.get("OSC7577_TOKEN")
+    owner = token and claude_process(os.getppid())
+    if not owner:
+        return
+    hook = json.load(sys.stdin)
+    pid, device = owner
+    with open(device, "wb", buffering=0) as terminal:
+        terminal.write(report(pid, hook["session_id"], hook["cwd"], token, int(time.time())).encode())
+
+
+if __name__ == "__main__":
+    main()
