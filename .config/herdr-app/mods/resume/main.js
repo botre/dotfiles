@@ -1,3 +1,5 @@
+// The fallback for agents that send herdr-core no OSC 7577 report, such as
+// Codex with full access; core restarts the others by itself.
 // Brings agents back after a reboot or crash. While they run, it remembers
 // each Claude Code and Codex session as a label on its terminal. herdr-core
 // keeps the label when it replaces a lost program with a fresh shell; the
@@ -17,6 +19,8 @@ const UNSAFE_SHELL_QUOTE_RE = /['\u0000-\u001f]/;
 const NON_ALPHANUMERIC_RE = /[^A-Za-z0-9]/g;
 
 const LEADING_HYPHEN_RE = /^-/;
+// "4: FLOCK  ADVISORY  WRITE 77472 fd:00:6829075 0 EOF": the pid and the inode.
+const LOCK_RE = /FLOCK\s+\S+\s+WRITE\s+(\d+)\s+\S+:(\d+)\s/;
 
 const NAME = "resume";
 const LABEL = "resume";
@@ -110,10 +114,33 @@ async function claudeSession(pid) {
 const userThreads = new Map(); // id → whether it is a person's conversation
 const shellStarts = new Map(); // pid → start time, for the shells agents run in
 
+const output = async (cmd, args) => {
+  const r = await exec(cmd, args).catch(() => null);
+  return r?.code === 0 ? r.stdout : "";
+};
+
+// Through /proc/locks, since Codex hides /proc/<pid>/fd.
 async function lockedThreads(pid) {
-  const r = await exec("find", [`/proc/${pid}/fd`, "-lname", "*/thread-writer-locks/*.lock", "-printf", "%l\\n"]).catch(() => null);
-  if (r?.code !== 0) return [];
-  return [...new Set(r.stdout.split("\n").map((l) => base(l).replace(/\.lock$/, "")).filter((id) => ID.test(id)))];
+  const [locks, files] = await Promise.all([
+    output("cat", ["/proc/locks"]),
+    output("find", [`${home()}/.codex/thread-writer-locks`, "-name", "*.lock", "-printf", "%i %f\\n"]),
+  ]);
+  const held = new Set();
+  for (const line of locks.split("\n")) {
+    const m = LOCK_RE.exec(line);
+    if (m && Number(m[1]) === pid) held.add(m[2]);
+  }
+  return files.split("\n").map((l) => l.split(" ")).filter(([inode]) => held.has(inode))
+    .map(([, file]) => file.replace(/\.lock$/, "")).filter((id) => ID.test(id));
+}
+
+// herdr-core reports no foreground program for Codex, which hides its folder
+// (herdr-core#511). Its command line stays readable. Linux only.
+async function hiddenForeground(t) {
+  const pid = Number(await output("ps", ["-o", "tpgid=", "-p", String(t.pid)]));
+  if (!(pid > 0) || pid === t.pid) return null;
+  const argv = (await output("sed", ["s/\\x00/\\x1f/g", `/proc/${pid}/cmdline`])).split("\x1f").slice(0, -1);
+  return base(argv[0]) === "codex" ? { pid, name: "codex", argv, cwd: t.cwd } : null;
 }
 
 async function isUserThread(id) {
@@ -239,8 +266,11 @@ export default class Resume extends View {
       const busy = new Map();
       let codexIndex;
       const readIndex = () => codexIndex ??= readCodexIndex();
-      const results = await Promise.allSettled(terminals().map(async (t) => {
-        if (!t.keep || t.state !== "live" || !t.foreground) return;
+      const results = await Promise.allSettled(terminals().map(async (listed) => {
+        if (!listed.keep || listed.state !== "live") return;
+        const foreground = listed.foreground ?? await hiddenForeground(listed);
+        if (!foreground) return;
+        const t = { ...listed, foreground };
         const saved = t.labels?.[LABEL];
         const prog = program(t);
         const agent = prog === "claude" ? "claude" : prog === "codex" ? "codex" : null;

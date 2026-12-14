@@ -62,11 +62,36 @@ describe("resume", () => {
     assert.equal(sent.length, 2);
   });
 
+  const LOCKS = "1: POSIX  ADVISORY  READ 42 fd:00:900 128 128\n2: FLOCK  ADVISORY  WRITE 42 fd:00:501 0 EOF\n3: FLOCK  ADVISORY  WRITE 42 fd:00:502 0 EOF\n";
+
+  it("saves a Codex session whose process herdr-core can't identify", async () => {
+    const own = "01a1b11a-5e62-7eb3-bced-0debdfdcc0bb", writes = [];
+    const evaluate = loadMod("resume", {
+      terminals: () => [{ address: "t1", title: "Task | p", keep: true, state: "live", pid: 7, cwd: "/tmp/p", foreground: null, labels: {} }],
+      exec: async (cmd, args) => {
+        const out = (stdout) => ({ code: 0, stdout });
+        if (cmd === "ps" && args[1] === "tpgid=") return out("     42\n");
+        if (cmd === "sed" && args[1] === "/proc/42/cmdline") return out("/usr/bin/codex\x1f--no-daemon\x1f--model\x1fgpt-6\x1f");
+        if (cmd === "cat") return out(LOCKS);
+        if (cmd === "find") return out(args[0].endsWith("/thread-writer-locks") ? `501 ${own}.lock\n` : `/s/r-${own}.jsonl\n`);
+        if (cmd === "head") return out('{"thread_source":"user"}');
+        return { code: 1, stdout: "" };
+      },
+      hc: async (args) => { writes.push(args); return { code: 0, stderr: "" }; },
+      shared: () => [], setShared() {}, localStorage: memoryStorage(), notify() {},
+    });
+    await evaluate("new Resume().watch()");
+    assert.equal(writes.length, 1);
+    assert.deepEqual(JSON.parse(writes[0][2].slice("resume=".length)),
+      { agent: "codex", session: own, cwd: "/tmp/p", flags: ["--no-daemon", "--model", "gpt-6"], shell: 7 });
+  });
+
   it("finds a Codex session from the thread lock its process holds", async () => {
     const own = "01a1b11a-5e62-7eb3-bced-0debdfdcc0bb", helper = "01a1b11a-5eb3-7e42-8a88-dd7e0930762a";
     const evaluate = loadMod("resume", {
       exec: async (cmd, args) => {
-        if (cmd === "find" && args[0] === "/proc/42/fd") return { code: 0, stdout: [own, helper, own].map((id) => `/home/test/.codex/thread-writer-locks/${id}.lock`).join("\n") };
+        if (cmd === "cat") return { code: 0, stdout: LOCKS };
+        if (cmd === "find" && args[0].endsWith("/thread-writer-locks")) return { code: 0, stdout: `501 ${own}.lock\n502 ${helper}.lock\n503 .coordination.lock\n` };
         if (cmd === "find") return args[2].includes(own) ? { code: 0, stdout: `/home/test/.codex/sessions/r-${own}.jsonl\n` } : { code: 0, stdout: "" };
         if (cmd === "head") return { code: 0, stdout: '{"type":"session_meta","payload":{"thread_source":"user"}}' };
         return { code: 1, stdout: "" };
