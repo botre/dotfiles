@@ -79,11 +79,12 @@ describe("resume", () => {
   it("saves a Codex session whose process herdr-core can't identify", async () => {
     const own = "01a1b11a-5e62-7eb3-bced-0debdfdcc0bb", writes = [];
     const evaluate = loadMod("resume", {
-      terminals: () => [{ address: "t1", title: "Task | p", keep: true, state: "live", pid: 7, cwd: "/tmp/p", foreground: null, labels: {} }],
+      terminals: () => [{ address: "t1", title: "Task | p", keep: true, state: "live", pid: 7, cwd: "/tmp/opened-here", foreground: null, labels: {} }],
       exec: async (cmd, args) => {
         const out = (stdout) => ({ code: 0, stdout });
         if (cmd === "ps" && args[1] === "tpgid=") return out("     42\n");
         if (cmd === "sed" && args[1] === "/proc/42/cmdline") return out("/usr/bin/codex\x1f--no-daemon\x1f--model\x1fgpt-6\x1f");
+        if (cmd === "readlink" && args[0] === "/proc/7/cwd") return out("/tmp/p\n");
         if (cmd === "cat") return out(LOCKS);
         if (cmd === "find") return out(args[0].endsWith("/thread-writer-locks") ? `501 ${own}.lock\n` : `/s/r-${own}.jsonl\n`);
         if (cmd === "head") return out('{"thread_source":"user"}');
