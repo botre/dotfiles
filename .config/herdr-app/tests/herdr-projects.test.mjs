@@ -200,6 +200,58 @@ describe("projects", () => {
     assert.deepEqual(append(["t1", "t2", "t4"], ["c", "last"]), []);
   });
 
+  // The sidebar's observe() over a run of draws, with Herdr's lists as each draw finds them.
+  function sidebar(selected) {
+    const host = { spaces: [], panes: [], terminals: [], focus: null };
+    const store = { "projects.selected": selected, "projects.list": [{ id: "github.com/o/x", name: "X" }] };
+    const ran = [], labelled = [];
+    const load = loadMods(["projects/membership.js", "projects/store.js", "projects/main.js"], {
+      spaces: () => host.spaces, panes: () => host.panes, terminals: () => host.terminals, agents: () => [], machines: () => [],
+      focused: () => ({ tab: host.focus }), shared: (k) => store[k], setShared: (k, v) => { store[k] = v; },
+      run: (...args) => ran.push(plain(args)), hc: async (args) => { labelled.push(plain(args)); return { code: 0 }; }, notify() {},
+    });
+    const view = load(`Object.assign(Object.create(Projects.prototype), { projects: shared("projects.list"), seen: null, seenTabs: null, unlisted: new Map(), readyBefore: new Set([null]), focusedTab: undefined, seq: new Map() })`);
+    const draw = (next) => { Object.assign(host, next); view.observe({ spawn: (f) => f() }); };
+    return { draw, ran, labelled, store };
+  }
+  const tabsOf = (...ids) => [{ id: "s1", active: true, tabs: ids.map((id) => ({ id })) }];
+  const panesOf = (...ids) => ids.map((id) => ({ tab: id, terminal: `k-${id}` }));
+  const listed = (id, project, age = 7 * 24 * 3600 * 1000) => ({ address: `k-${id}`, created_ms: Date.now() - age, labels: project ? { project } : {} });
+
+  it("keeps a new tab in the selected project and last, when its pane comes before its terminal", () => {
+    const { draw, ran, labelled, store } = sidebar("github.com/o/x");
+    const old = [listed("a", "github.com/o/x"), listed("b")];
+    draw({ spaces: tabsOf("a", "b"), panes: panesOf("a", "b"), terminals: old, focus: "a" });
+    // Herdr opens it beside the tab in view; core lists its terminal two draws later.
+    draw({ spaces: tabsOf("a", "new", "b"), panes: panesOf("a", "new", "b"), focus: "new" });
+    draw({});
+    assert.equal(store["projects.selected"], "github.com/o/x");
+    draw({ terminals: [...old, listed("new", null, 100)] });
+    assert.equal(store["projects.selected"], "github.com/o/x");
+    assert.deepEqual(labelled, [["label", "k-new", "project=github.com/o/x"]]);
+    assert.deepEqual(ran, [["tab.move", { id: "new", index: 3 }]]);
+    draw({});
+    assert.equal(ran.length, 1);
+  });
+
+  it("leaves restored tabs in their projects and places when panes come before terminals", () => {
+    const { draw, ran, labelled, store } = sidebar("general");
+    draw({});
+    draw({ spaces: tabsOf("a", "b"), panes: panesOf("a", "b"), focus: "a" });
+    draw({ terminals: [listed("a", "github.com/o/x"), listed("b")] });
+    assert.deepEqual(labelled, []);
+    assert.deepEqual(ran, []);
+    // The tab in view is followed into its own project once its label is known.
+    assert.equal(store["projects.selected"], "github.com/o/x");
+  });
+
+  it("stops waiting for a terminal core never lists", () => {
+    const waiting = (now) => run("[...undecidedTabs(unlistedTerminals(new Map([['t1', 1000]]), new Set([null]), panes, new Map(), now), panes, now)]", { panes: [{ tab: "a", terminal: "t1" }, { tab: "b", terminal: "vps/t2" }, { tab: "c", mod: "files" }], now });
+    // Only on machines that can be read.
+    assert.deepEqual(waiting(1500), ["a"]);
+    assert.deepEqual(waiting(3000), []);
+  });
+
   it("counts a project's agents and status as the tab bar shows them, without parked or snoozed ones", () => {
     const sp = [{ id: "s1", tabs: [{ id: "work" }, { id: "parked" }, { id: "shell" }] }];
     const ps = [

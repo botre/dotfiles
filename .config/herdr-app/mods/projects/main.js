@@ -18,7 +18,7 @@ import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { spaces, panes, terminals, agents, focused, machines, run, exec, hc, home, appHome, readTextFile, writeTextFile, theme, shared, setShared, openOverlay, closeOverlay, props, layout, notify, nextCommand, checking, pickFolder, window, knownAgents, keys } from "herdr";
 import { GENERAL, ALL, allProject, PROJECT_LABEL, STORE_PATH, DIRS_PATH, FAVICON_DIR, PROJECT_SELECTED, PROJECT_LIST, PROJECT_DIRS, PROJECT_ACTIVE, PROJECT_LAST_TAB, PROJECT_PENDING, PROJECT_ACTION, PROJECT_START_SHOWN, PROJECT_FAVICONS, GRID, MENU, projectIconView, statusGlyph, gridRow, gridTrail, generalProject, liveProjects, projectLabelOf, withProjectPending, tabProjects, projectTabs, projectStatus, projectAgents, projectIcon, moveCommands, pickerProjects, pickerOverlay, PICKER_ROWS, MAIN_STACK, MAIN_START, MAIN_TAB, shownTabs, putAway, INBOX_PENDING, formatShortcut } from "./membership.js";
 import { startPlace, startAgents, startActions, startCommand, worktreeOverlay } from "./start.js";
-import { normalizeRemote, nameOf, parseStore, mergeProjects, planSync, upsert, remove, listedProjects, searchProjects, freshTerminals, autoLabels, touchActive, faviconSource, faviconBase, imageExt, iconCandidates } from "./store.js";
+import { normalizeRemote, nameOf, parseStore, mergeProjects, planSync, upsert, remove, listedProjects, searchProjects, freshTerminals, unlistedTerminals, undecidedTabs, autoLabels, touchActive, faviconSource, faviconBase, imageExt, iconCandidates } from "./store.js";
 
 // Claude Code and Codex as clean one-colour marks: the shipped icons are a pixel
 // sprite that blurs when scaled and a logo on a white square.
@@ -202,6 +202,7 @@ export default class Projects extends View {
     });
     this.seen = null; // terminal addresses at the last look
     this.seenTabs = null; // tab ids at the last look
+    this.unlisted = new Map(); // terminals core hasn't listed yet (unlistedTerminals)
     this.readyBefore = new Set([null]);
     this.focusedTab = undefined;
     this.seq = new Map(); // agent address -> its seq at the last look
@@ -420,12 +421,15 @@ export default class Projects extends View {
     const terms = new Map(terminals().map((k) => [k.address, k]));
     let pending = shared(PROJECT_PENDING);
     const fresh = freshTerminals(this.seen, this.readyBefore, ps, terms);
+    this.unlisted = unlistedTerminals(this.unlisted, this.readyBefore, ps, terms);
+    const undecided = undecidedTabs(this.unlisted, ps);
     // Only terminals core has listed count as seen, so one it lists later is judged then.
     this.seen = new Set(ps.filter((p) => p.terminal && terms.has(p.terminal)).map((p) => p.terminal));
     this.readyBefore = new Set([null, ...readyMachines()]);
     const liveTabs = new Set(sp.flatMap((s) => (s.tabs ?? []).map((t) => t.id)));
     const append = tabsToAppend(sp, ps, fresh, this.seenTabs);
-    this.seenTabs = liveTabs;
+    // A tab still waiting for its terminal is looked at as new once core lists it.
+    this.seenTabs = new Set([...liveTabs].filter((id) => !undecided.has(id)));
     for (const m of append) run("tab.move", m);
     const selected = this.selected();
     const labelFor = (address) => projectLabelOf(terms.get(address) ?? { address }, pending);
@@ -443,7 +447,8 @@ export default class Projects extends View {
     const tabProject = tabProjects(sp, ps, terms, this.known(), pending);
     const tab = focused()?.tab;
     const touched = [];
-    if (tab && tab !== this.focusedTab) {
+    // Not while the tab in focus is undecided: without a label yet it would read as Scratch's.
+    if (tab && tab !== this.focusedTab && !undecided.has(tab)) {
       const freshTabs = new Set(ps.filter((p) => fresh.has(p.terminal)).map((p) => p.tab));
       const next = followFocus(tab, this.focusedTab, tabProject, freshTabs, selected, liveTabs);
       // Where Herdr's focus lands after a close in another project isn't a choice to remember.
