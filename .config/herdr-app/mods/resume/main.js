@@ -137,12 +137,14 @@ async function lockedThreads(pid) {
 }
 
 // herdr-core reports no foreground program for Codex, which hides its folder
-// (herdr-core#511). Its command line stays readable. Linux only.
+// (herdr-core#511). Its command line stays readable, and the shell waits in the
+// folder it was started from; t.cwd is only where the tab opened. Linux only.
 async function hiddenForeground(t) {
   const pid = Number(await output("ps", ["-o", "tpgid=", "-p", String(t.pid)]));
   if (!(pid > 0) || pid === t.pid) return null;
   const argv = (await output("sed", ["s/\\x00/\\x1f/g", `/proc/${pid}/cmdline`])).split("\x1f").slice(0, -1);
-  return base(argv[0]) === "codex" ? { pid, name: "codex", argv, cwd: t.cwd } : null;
+  if (base(argv[0]) !== "codex") return null;
+  return { pid, name: "codex", argv, cwd: (await output("readlink", [`/proc/${t.pid}/cwd`])).trim() || t.cwd };
 }
 
 async function isUserThread(id) {
