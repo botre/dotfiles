@@ -2,11 +2,11 @@
 
 Each mod's tests live in `.config/herdr-app/tests/herdr-<mod>.test.mjs`, and a large mod adds
 `.config/herdr-app/tests/herdr-<mod>-<topic>.test.mjs` files. The Python scripts have
-`.config/herdr-app/tests/test_herdr_<script>.py`. Run tests from the repository root:
+`.config/herdr-app/tests/test_<script>.py`. Run tests from the repository root:
 
 ```sh
 node --test --test-isolation=none .config/herdr-app/tests/*.test.mjs
-PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s .config/herdr-app/tests -p 'test_herdr_*.py'
+PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s .config/herdr-app/tests -p 'test_*.py'
 ```
 
 ## Following Herdr's default
