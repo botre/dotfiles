@@ -16,11 +16,11 @@ function placed(node, names = new Set()) {
 
 export default class AgentContext extends View {
   init(_props, cx) {
-    cx.spawn(async (cx) => this.sync(cx));
-    cx.timer.every(5000, (cx) => cx.spawn(async (cx) => this.sync(cx)));
+    cx.spawn(async () => this.sync());
+    cx.timer.every(5000, (cx) => cx.spawn(async () => this.sync()));
   }
 
-  async sync(cx) {
+  async sync() {
     if (this.busy || checking()) return; // `herdr-app check` runs init for real: label no agents there.
     this.busy = true;
     try {
@@ -52,10 +52,7 @@ export default class AgentContext extends View {
     } catch (error) {
       const message = String(error);
       if (shared("agent-context.error") !== message) setShared("agent-context.error", message);
-    } finally {
-      this.busy = false;
-      cx.notify();
-    }
+    } finally { this.busy = false; }
   }
 
   render() { return div(); }

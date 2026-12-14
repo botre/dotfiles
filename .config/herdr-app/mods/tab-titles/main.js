@@ -159,7 +159,7 @@ export default class TabTitles extends View {
         if (!tab.named || tab.name !== name) run("tab.rename", { id: tab.id, name });
       }
     }
-    localStorage.setItem(STORE, JSON.stringify(next));
+    if (JSON.stringify(next) !== JSON.stringify(ours)) localStorage.setItem(STORE, JSON.stringify(next));
     for (const [key, entry] of this.renames ?? []) if (Date.now() - entry.at > 6 * RENAME_CHECK_MS) this.renames.delete(key);
   }
 

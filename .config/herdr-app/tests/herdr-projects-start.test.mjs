@@ -103,7 +103,7 @@ describe("projects: start page render", () => {
     const { text } = render({ selected: ID, list, dirs: { "": { [ID]: "/home/me/code/repo" } } });
     for (const s of ["Repo", "o/repo", "Start Claude Code", "Start Codex", "New terminal", "New worktree…", "Open worktree…"]) assert.ok(text.includes(JSON.stringify(s)), s);
     assert.match(text, /"w",240\],\["h",38\]/);
-    assert.match(text, /"rounded",19\],\["border",1\]/);
+    assert.match(text, /"rounded_full"\],\["border",1\]/);
     assert.match(text, /svg mods\/workspace-chrome\/terminal\.svg/);
     assert.doesNotMatch(text, /No folder/);
   });

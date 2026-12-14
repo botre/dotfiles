@@ -16,9 +16,9 @@
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { spaces, panes, terminals, agents, focused, machines, run, exec, hc, home, appHome, readTextFile, writeTextFile, theme, shared, setShared, openOverlay, closeOverlay, props, layout, notify, nextCommand, checking, pickFolder, window, knownAgents, keys } from "herdr";
-import { GENERAL, ALL, allProject, PROJECT_LABEL, STORE_PATH, DIRS_PATH, FAVICON_DIR, PROJECT_SELECTED, PROJECT_LIST, PROJECT_DIRS, PROJECT_ACTIVE, PROJECT_LAST_TAB, PROJECT_PENDING, PROJECT_ACTION, PROJECT_START_SHOWN, PROJECT_FAVICONS, GRID, MENU, projectIconView, statusGlyph, gridRow, gridTrail, generalProject, liveProjects, projectLabelOf, withProjectPending, tabProjects, projectTabs, projectStatus, projectAgents, projectIcon, moveCommands, pickerProjects, pickerOverlay, PICKER_ROWS, MAIN_STACK, MAIN_START, MAIN_TAB, shownTabs, putAway, INBOX_PENDING, formatShortcut } from "./membership.js";
+import { GENERAL, ALL, allProject, PROJECT_LABEL, STORE_PATH, DIRS_PATH, FAVICON_DIR, PROJECT_SELECTED, PROJECT_LIST, PROJECT_DIRS, PROJECT_ACTIVE, PROJECT_LAST_TAB, PROJECT_PENDING, PROJECT_ACTION, PROJECT_START_SHOWN, PROJECT_FAVICONS, GRID, MENU, projectIconView, statusGlyph, gridRow, generalProject, liveProjects, projectLabelOf, withProjectPending, tabProjects, projectTabs, projectStatus, projectAgents, projectIcon, moveCommands, pickerProjects, pickerOverlay, PICKER_ROWS, MAIN_STACK, MAIN_START, MAIN_TAB, shownTabs, putAway, INBOX_PENDING, formatShortcut } from "./membership.js";
 import { startPlace, startAgents, startActions, startCommand, worktreeOverlay } from "./start.js";
-import { normalizeRemote, nameOf, parseStore, mergeProjects, planSync, upsert, remove, listedProjects, searchProjects, freshTerminals, unlistedTerminals, undecidedTabs, autoLabels, touchActive, faviconSource, faviconBase, imageExt, iconCandidates } from "./store.js";
+import { normalizeRemote, nameOf, mergeProjects, planSync, upsert, remove, listedProjects, searchProjects, freshTerminals, unlistedTerminals, undecidedTabs, autoLabels, touchActive, faviconSource, faviconBase, imageExt, iconCandidates } from "./store.js";
 
 // Claude Code and Codex as clean one-colour marks: the shipped icons are a pixel
 // sprite that blurs when scaled and a logo on a white square.
@@ -508,7 +508,7 @@ export default class Projects extends View {
       .on_click((_e, cx) => { this.select(p.id); cx.notify(); })
       .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); this.menu(p); })
       .child(this.icon(p, t))
-      .when(status === "blocked" || status === "done", (el) => el.child(div().absolute().right(3).top(3).size(6).rounded(3).bg(t[status]))));
+      .when(status === "blocked" || status === "done", (el) => el.child(div().absolute().right(3).top(3).size(6).rounded_full().bg(t[status]))));
   }
 
   // A popup can't grow once open, so the agents on the project's machine are known
@@ -558,7 +558,7 @@ export default class Projects extends View {
     return v_flex().size_full().min_h(0).bg(t.chrome).text_size(13)
       // The title starts where row content does; the + sits centred over the status column.
       .child(h_flex().h(GRID.sectionH).flex_none().pl(GRID.listPx + GRID.rowPx).pr(GRID.listPx + GRID.rowPx + GRID.status / 2 - 13)
-        .items_center().justify_between().text_size(11.5).font_medium().text_color(t.dim)
+        .items_center().justify_between().text_size(11).font_medium().text_color(t.dim)
         .when(collapsed, (el) => el.pl(0).pr(0).justify_center())
         .when(!collapsed, (el) => el.child("Projects"))
         .child(div().id("project-new").size(26).flex_none().flex().items_center().justify_center().rounded(6)
@@ -834,13 +834,13 @@ export default class Projects extends View {
       .child(v_flex().items_center().gap(6).flex_none()
         .child(h_flex().gap(8).items_center()
           .child(this.icon(proj, t, 20))
-          .child(div().text_size(16).font_semibold().text_color(t.foreground).child(proj.name)))
+          .child(div().text_size(15).font_semibold().text_color(t.foreground).child(proj.name)))
         .when(!general, (el) => el.child(div().text_size(12).text_color(t.dim).child(repo.join("/") || proj.id)))
         .when(!place.known, (el) => el.child(div().max_w(320).text_center().text_size(12).text_color(t.dim)
           .child("No folder for this project on a connected machine, so these start in your home folder."))))
       .child(v_flex().items_center().gap(8).pt(20).flex_none()
         .children(items.map((it, i) => h_flex().id(`ps-${it.id}`).w(240).h(38).px(16).gap(10).flex_none().items_center()
-          .rounded(19).border(1).border_color(t.border).cursor_pointer().text_color(t.muted)
+          .rounded_full().border(1).border_color(t.border).cursor_pointer().text_color(t.muted)
           .when(i === this.at, (el) => el.bg(t.hover).text_color(t.foreground))
           .hover((s) => s.bg(t.hover).text_color(t.foreground))
           .on_mouse_move(() => { this.at = i; })
@@ -925,7 +925,7 @@ export default class Projects extends View {
       .border_color(this.focusedField === state ? t.accent : t.border).bg(t.background).text_color(t.foreground);
     const label = (text) => div().w(56).flex_none().text_size(12).text_color(t.muted).child(text);
     const row = (name, field) => h_flex().gap(10).items_center().child(label(name)).child(div().flex_1().min_w(0).child(field));
-    const hint = (text) => h_flex().gap(10).child(div().w(56).flex_none()).child(div().flex_1().text_size(11.5).text_color(t.dim).child(text));
+    const hint = (text) => h_flex().gap(10).child(div().w(56).flex_none()).child(div().flex_1().text_size(11).text_color(t.dim).child(text));
     const button = (id, text, primary, onClick) => div().id(id).px(12).h(30).flex().items_center().rounded(6).cursor_pointer()
       .when(primary, (el) => el.bg(t.solid).text_color(t.solid_foreground))
       .when(!primary, (el) => el.bg(t.raised).text_color(t.foreground).hover((s) => s.bg(t.hover)))

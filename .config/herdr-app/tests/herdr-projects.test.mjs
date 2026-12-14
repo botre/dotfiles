@@ -285,7 +285,6 @@ describe("projects", () => {
     assert.match(evaluate('faviconBase("https://example.com")'), /^[0-9a-f]{8}$/);
     assert.equal(evaluate('faviconBase("https://example.com")'), evaluate('faviconBase("https://example.com/")'));
     assert.equal(evaluate('faviconBase("ftp://x")'), null);
-    assert.equal(evaluate('initial(" monorepo")'), "M");
   });
 
   it("keeps every mod's copy of membership.js identical", () => {

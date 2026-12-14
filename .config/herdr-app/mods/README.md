@@ -15,7 +15,7 @@ PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s .config/herdr-app/test
 it: the projects and agents sidebar, the tab bar (`agent-tabs`), the start page, and a status
 row under the sheet, which the default doesn't have. Its `cloned_from.version` names the Herdr
 release it was last synced with. The forked mods (`agent-list`, `agent-pane`, `agent-tabs`,
-`menu-org`, `new-menu-org`, `spaces-plain`, `status`, `worktree-org`) record the same in their
+`menu-org`, `new-menu-org`, `status`, `worktree-org`) record the same in their
 `mod.json`.
 
 After a Herdr release, compare `defaults/layouts/main.json` and `defaults/mods/<name>` in

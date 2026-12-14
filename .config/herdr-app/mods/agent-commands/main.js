@@ -8,7 +8,7 @@
 
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { terminals, focused, hc, run, theme, props, notify } from "herdr";
+import { terminals, focused, hc, run, theme, props, notify, window } from "herdr";
 
 const EVERY = 1500;
 const ROW = 30;
@@ -70,7 +70,7 @@ export default class Commands extends View {
   }
 
   async load(cx) {
-    if (this.loading) return;
+    if (this.loading || window()?.visible === false) return;
     this.loading = true;
     try {
       const f = focused();
@@ -139,7 +139,7 @@ export default class Commands extends View {
       .rounded(6)
       .flex()
       .items_center()
-      .text_size(11.5)
+      .text_size(11)
       .cursor_pointer()
       .bg(t.solid)
       .text_color(t.solid_foreground)
@@ -176,7 +176,7 @@ export default class Commands extends View {
           .id(`dismiss-${i}`)
           .flex_none()
           .p(4)
-          .rounded(5)
+          .rounded(6)
           .text_color(t.dim)
           .cursor_pointer()
           .hover((s) => s.bg(t.hover).text_color(t.foreground))

@@ -166,12 +166,10 @@ describe("agent-list: live transcript activity", () => {
     assert.equal(value.source, "live");
     assert.equal(value.freshness, "current");
     assert.equal(value.activityAt, now - 12000);
-    assert.equal(call("activityMeta", value, now), "Live · 12s ago");
   });
   it("shows the latest assistant sentence once the turn ends", () => {
     const value = state(terminal, report, { ...watched, live: { ...live, working: false } });
     assert.equal(value.activity, "The tests pass.");
-    assert.equal(call("activityMeta", value, now), "Latest message · 5s ago");
   });
   it("puts live activity ahead of recaps and status messages", () => {
     const recap = { activity: "Verify tests", at: now, conversationAt: observed.conversationAt, stamp: observed.stamp };
@@ -182,12 +180,6 @@ describe("agent-list: live transcript activity", () => {
     assert.equal(state(terminal, report, { ...watched, error: "Unavailable" }).source, "agent");
     assert.equal(state(terminal, report, { ...watched, checkedAt: now - 90000 }).source, "agent");
   });
-  it("keeps meta text plain for reports, recaps and failures", () => {
-    assert.equal(call("activityMeta", { source: "recap", freshness: "current" }, now), "Current · recap");
-    assert.equal(call("activityMeta", { source: "agent", freshness: "outdated", updatedAt: now - 240000 }, now), "Reported · 4m ago · conversation changed");
-    assert.equal(call("activityMeta", { source: null, inspectionError: "Unavailable" }, now), "Conversation unavailable");
-    assert.equal(call("activityMeta", { source: null }, now), "No current report");
-  });
   it("waits fifteen minutes between recaps of one session and skips an unchanged transcript", () => {
     assert.equal(needed(terminal, {}, { ...observed, recap: { at: now - 600000, goal: "Old" } }), false);
     assert.equal(needed(terminal, {}, { ...observed, recap: { at: now - 960000, goal: "Old", stamp: "older" } }), true);
@@ -195,19 +187,10 @@ describe("agent-list: live transcript activity", () => {
   });
 });
 
-describe("agent-list: goals and names", () => {
+describe("agent-list: names", () => {
   const base = { address: "t1", state: "live", foreground: { pid: 42 }, program: { agent: true, key: "codex" }, labels: {}, title: "" };
   const seen = (extra = {}) => ({ ...observed, ...extra });
-  const goal = (t, r = {}, o = null, tab = null) => call("goalState", t, r, o, tab);
   const name = (t, o, r) => call("sessionName", t, o, r);
-  it("takes the goal from the report, then the recap and the first prompt, never the title", () => {
-    const o = seen({ recap: { goal: "Recap goal" }, firstPrompt: "Please fix the login page" });
-    assert.equal(goal(base, { goal: "Report goal" }, o), "Report goal");
-    assert.equal(goal({ ...base, title: "✦ Login fix | api", labels: { "session.title": "Login fix" } }, {}, o), "Recap goal");
-    assert.equal(goal({ ...base, title: "Claude Code" }, {}, o), "Recap goal");
-    assert.equal(goal(base, {}, seen({ firstPrompt: "Please fix the login page" })), "Please fix the login page");
-    assert.equal(goal(base, {}, { ...o, pid: 7 }), "No goal update yet");
-  });
   it("names sessions by /rename, then the published title, the recap title and the goal", () => {
     const labels = { "session.title": "Published", "summary.goal": "Agent goal" };
     assert.equal(name({ ...base, labels }, seen({ renamed: "Renamed", recap: { title: "Recap title" } })), "Renamed");

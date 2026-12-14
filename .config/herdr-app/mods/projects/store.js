@@ -236,6 +236,3 @@ export function iconCandidates(html, pageUrl) {
   const seen = new Set();
   return found.sort((a, b) => a.rank - b.rank).map((f) => f.abs).filter((u) => !seen.has(u) && seen.add(u));
 }
-
-// The first letter of a name, for a project without an icon.
-export const initial = (name) => ([...String(name ?? "").trim()][0] ?? "?").toUpperCase();
