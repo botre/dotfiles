@@ -213,6 +213,9 @@ export default class Machines extends View {
       // The icon and status slots are as wide as the lists' above, so both line up.
       .child(h_flex().w(SLOT).flex_none().justify_center().child(svg(ICON(icon)).size(14)))
       .when(!collapsed, (el) => el.child(div().flex_1().min_w(0).truncate().child(label)));
+    // Settings has a dot while an update can be downloaded or installed, not while Herdr fetches it itself.
+    const { app, mode } = updates();
+    const update = Boolean(app.ready || (app.available && !(mode === "auto" && app.downloading)));
     const ready = div().size(6).rounded_full().bg(t.accent);
     // Machines first, a divider, then Settings at the bottom. The divider runs the sidebar's
     // full width, as the lines above the agents and this footer do; the rows keep an 8px inset.
@@ -235,6 +238,6 @@ export default class Machines extends View {
         .child(row("machine-add", "plus", "Add machine", { dim: true, action: () => run("mod.open", { name: "machine-add" }) })))
       .child(div().h(1).my((FOOTER.divider - 1) / 2).flex_none().bg(t.border).when(collapsed, (el) => el.w(28)).when(!collapsed, (el) => el.w_full()))
       .child(group().child(row("settings", "settings", "Settings", { action: () => run("app.settings") })
-        .when(Boolean(updates().app.ready), (el) => el.child(collapsed ? ready.absolute().top(5).right(6) : ready))));
+        .when(update, (el) => el.child(collapsed ? ready.absolute().top(5).right(6) : ready))));
   }
 }

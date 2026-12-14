@@ -1,6 +1,6 @@
-import { View, div, svg, image } from "gpui-kit";
-import { h_flex, Scrollbar, ScrollHandle } from "gpui-base";
-import { spaces, panes, terminals, focused, run, openOverlay, theme, window, shared, setShared, layout, settings, nextCommand } from "herdr";
+import { View, div, svg, image, PathBuilder, Background } from "gpui-kit";
+import { h_flex, v_flex, ScrollHandle } from "gpui-base";
+import { spaces, panes, terminals, focused, run, openOverlay, closeOverlay, props, theme, window, shared, setShared, layout, settings, nextCommand } from "herdr";
 import { GENERAL, ALL, PROJECT_SELECTED, PROJECT_LIST, PROJECT_PENDING, PROJECT_START_SHOWN, MAIN_STACK, MAIN_START, GRID, liveProjects, tabProjects, projectTabs, projectLabelOf, mainChild, shownTabs, INBOX_PENDING } from "./projects.js";
 
 // Claude Code and Codex as clean one-colour marks: the shipped icons are a pixel
@@ -184,6 +184,45 @@ function find(node, id) {
   return null;
 }
 
+// The tabs at least partly scrolled out of view on each side, nearest first (sheet-tabs).
+// ids: what the bar shows, in order; widths: each one's drawn width; off and view: the
+// strip's scroll offset and width. null while a tab hasn't been measured yet.
+export function hiddenTabs(ids, widths, off, view) {
+  const left = [], right = [];
+  if (view <= 0) return { left, right };
+  let x = 0;
+  for (const id of ids) {
+    const w = widths.get(id);
+    if (w === undefined) return null;
+    if (x < off - 1) left.unshift(id);
+    else if (x + w > off + view + 1) right.push(id);
+    x += w;
+  }
+  return { left, right };
+}
+
+// The hidden tabs' list: rows as high as sheet-tabs draws them, scrolling past nine.
+const HIDDEN = { row: 31, pad: 5, rows: 9, max: 310 };
+
+// Each tab's program: its agent's, else its first pane's.
+function tabPrograms(allPanes) {
+  const programs = new Map();
+  for (const p of allPanes) {
+    const have = programs.get(p.tab);
+    if (!have || (!have.agent && p.program?.agent)) programs.set(p.tab, { program: p.program, agent: Boolean(p.program?.agent) });
+  }
+  return programs;
+}
+
+const tabName = (tab, program) => (tab.named ? tab.name : program?.name ?? "Terminal");
+
+// A program's icon in a tab or a list row; ink: the colour of a one-colour icon.
+function programIcon(program, ink) {
+  if (BRAND[program?.key]) return svg(BRAND[program.key][0]).size(14).text_color(BRAND[program.key][1]);
+  if (program?.tint) return svg(program.icon).size(14).text_color(ink);
+  return program?.icon ? image(program.icon).size(14) : null;
+}
+
 // A tab's right-click menu. An agent's tab gets the agent's own menu from the
 // agents list, so both places offer the same actions.
 function tabMenu(c) {
@@ -198,7 +237,16 @@ function tabMenu(c) {
 
 export default class Tabs extends View {
   init(_props, cx) {
+    // Opened as the popup that lists the tabs scrolled out of view.
+    if (props()?.hidden) {
+      this.menu = { ids: props().hidden, at: 0, focus: cx.focus_handle(), scroll: ScrollHandle.new() };
+      this.menu.focus.focus();
+      return;
+    }
     this.pressed = null;
+    this.shown = []; // the tab ids the bar shows
+    this.widths = new Map(); // tab id -> its drawn width
+    this.edges = { left: [], right: [] }; // the tabs out of view (hiddenTabs)
     this.scroll = ScrollHandle.new();
     this.panels = savedObject(localStorage.getItem("panels"));
     this.swipe = { acc: 0, steps: 0, at: 0, last: 0 };
@@ -212,6 +260,48 @@ export default class Tabs extends View {
         cx.notify();
       }
     });
+  }
+
+  // The scroll position only settles after layout: look once things have moved.
+  measure(cx) {
+    if (!this.shown.length || this.measuring) return;
+    this.measuring = cx.timer.after(30, (cx) => {
+      this.measuring = null;
+      const next = hiddenTabs(this.shown, this.widths, this.scroll.offset().x, this.scroll.viewport_size().width);
+      const key = (e) => `${e.left}|${e.right}`;
+      if (next && key(next) !== key(this.edges)) { this.edges = next; cx.notify(); }
+    });
+  }
+
+  // The popup behind a hidden-tab count: those tabs, in the bar's order.
+  renderMenu(t) {
+    const snap = snapshot(), programs = tabPrograms(snap.allPanes);
+    const tabs = barTabs(snap).filter((tab) => this.menu.ids.includes(tab.id));
+    const long = tabs.length > HIDDEN.rows;
+    const close = () => closeOverlay(props().overlay);
+    const pick = (tab) => { close(); selectTab(tab); };
+    return v_flex().id("hidden-tabs").track_focus(this.menu.focus).w_full().min_h(0).p(HIDDEN.pad).bg(t.popover).text_size(12.8)
+      .when(long, (el) => el.h(HIDDEN.max).overflow_y_scrollbar().mode("hover").track_scroll(this.menu.scroll))
+      .on_key_down((e, cx) => {
+        if (e.key === "escape") close();
+        else if ((e.key === "up" || e.key === "down") && tabs.length) {
+          this.menu.at = (this.menu.at + (e.key === "down" ? 1 : tabs.length - 1)) % tabs.length;
+          if (long) this.menu.scroll.scroll_to_item(this.menu.at);
+        } else if (e.key === "enter") { if (tabs[this.menu.at]) pick(tabs[this.menu.at]); }
+        else return;
+        cx.stop_propagation();
+        cx.notify();
+      })
+      .children(tabs.map((tab, i) => {
+        const program = programs.get(tab.id)?.program, pic = programIcon(program, t.muted);
+        return h_flex().id(`hidden-tab-${tab.id}`).h(HIDDEN.row).px(8).gap(9).rounded(7).items_center().flex_none()
+          .text_color(t.foreground).when(i === this.menu.at, (el) => el.bg(t.selected)).hover((s) => s.bg(t.hover)).cursor_pointer()
+          .on_click(() => pick(tab))
+          .child(div().size(14).flex_none().when(Boolean(pic), (el) => el.child(pic)))
+          .child(div().flex_1().min_w(0).truncate().child(tabName(tab, program)))
+          .when(tab.status === "working", (el) => el.child(svg("mods/workspace-chrome/spinner.svg").size(GRID.spinner).flex_none().text_color(t.working).spin(900)))
+          .when(tab.status === "blocked" || tab.status === "done", (el) => el.child(div().size(GRID.dot).flex_none().rounded(4).bg(t[tab.status])));
+      }));
   }
 
   // The side panel is remembered per project: switching shows that project's choice
@@ -254,8 +344,9 @@ export default class Tabs extends View {
     if (want === MAIN_START) setShared(PROJECT_START_SHOWN, now);
   }
 
-  render() {
+  render(cx) {
     const t = theme();
+    if (this.menu) return this.renderMenu(t);
     const snap = snapshot();
     const live = new Set(snap.allSpaces.flatMap((s) => s.tabs.map((x) => x.id)));
     const nowFocused = focusedTab(snap.allSpaces);
@@ -269,11 +360,7 @@ export default class Tabs extends View {
     }
     const shown = barTabs(snap, tabs);
     // Each tab's program, from the one pane read.
-    const programs = new Map();
-    for (const p of snap.allPanes) {
-      const have = programs.get(p.tab);
-      if (!have || (!have.agent && p.program?.agent)) programs.set(p.tab, { program: p.program, agent: Boolean(p.program?.agent) });
-    }
+    const programs = tabPrograms(snap.allPanes);
     // The tab in view just closed and focus left the bar: show the bar's neighbour.
     const { neighbour, bar } = closeStep(this.lastBar, nowFocused, live, tabs, shown);
     this.lastBar = bar;
@@ -295,10 +382,8 @@ export default class Tabs extends View {
       .on_mouse_down("left", stop).on_click(action).child(label);
     const item = (c, i) => {
       const program = programs.get(c.id)?.program;
-      const name = c.named ? c.name : program?.name ?? "Terminal";
       const ink = c.active ? sheetInk ?? t.foreground : t.muted;
-      const pic = BRAND[program?.key] ? svg(BRAND[program.key][0]).size(14).text_color(BRAND[program.key][1])
-        : program?.tint ? svg(program.icon).size(14).text_color(ink) : program?.icon ? image(program.icon).size(14) : null;
+      const pic = programIcon(program, ink);
       const tab = h_flex().id(`tab-${c.id}`).h(TAB_HEIGHT).px(13).gap(7).rounded_t(9).items_center().flex_none().text_size(12.5)
         .when(c.active, el => el.bg(sheet ?? t.background).font_medium())
         .when(!(c.active && sheet), el => el.hover(s => s.bg(t.hover)))
@@ -313,7 +398,7 @@ export default class Tabs extends View {
         })
         .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); tabMenu(c); })
         .when(Boolean(pic), el => el.child(div().flex_none().opacity(c.active ? 1 : 0.6).child(pic)))
-        .child(div().min_w(0).max_w(170).truncate().child(name))
+        .child(div().min_w(0).max_w(170).truncate().child(tabName(c, program)))
         .when(Boolean(c.zoomed), el => el.child(svg("mods/pane/unzoom.svg").size(12).flex_none().text_color(t.accent)))
         .when(c.status === "working", el => el.child(svg("mods/workspace-chrome/spinner.svg").size(GRID.spinner).flex_none().text_color(t.working).spin(900)))
         .when(c.status === "blocked" || c.status === "done", el => el.child(div().size(GRID.dot).flex_none().rounded(4).bg(t[c.status])))
@@ -323,10 +408,38 @@ export default class Tabs extends View {
       return h_flex().id(`tab-slot-${c.id}`).relative().h(TAB_HEIGHT).items_start().flex_none()
         .when(c.active, el => el.px(9))
         // A rename or status dot on this or an earlier tab can push the active one out.
-        .when(i <= active, el => el.on_size_change((_size, cx) => { this.scroll.scroll_to_item(active); cx.notify(); }))
+        .on_size_change((size, cx) => {
+          this.widths.set(c.id, size.width / settings().zoom);
+          if (i <= active) { this.scroll.scroll_to_item(active); cx.notify(); }
+          this.measure(cx);
+        })
         .child(tab)
         .when(c.active, el => el.child(foot("left").left(0)).child(foot("right").right(0)));
     };
+    // Which tabs are out of view: measured again when the tabs or the one in view change.
+    this.shown = shown.map((tab) => tab.id);
+    const ids = new Set(this.shown);
+    for (const id of this.widths.keys()) if (!ids.has(id)) this.widths.delete(id);
+    if (!shown.length) {
+      this.measuring?.cancel();
+      this.measuring = null;
+      this.edges = { left: [], right: [] };
+    }
+    const shape = `${this.shown}|${selected}`;
+    if (shape !== this.shape) { this.shape = shape; this.measure(cx); }
+    const hiddenLeft = this.edges.left.filter((id) => ids.has(id)), hiddenRight = this.edges.right.filter((id) => ids.has(id));
+    // How many tabs are off that side; a click lists them.
+    const more = (side, hidden) => div().h(TAB_HEIGHT).self_end().flex_none().flex().items_center().when(side === "left", el => el.mr(4)).when(side === "right", el => el.ml(4).mr(6))
+      .child(h_flex().id(`more-${side}`).h(22).px(7).items_center().rounded(11).text_size(11.5).font_medium()
+        .bg(t.raised).text_color(t.muted).hover(s => s.bg(t.hover).text_color(t.foreground)).cursor_pointer()
+        .accessibility_label(`${hidden.length} more tabs`).tooltip(`${hidden.length} more`)
+        .on_mouse_down("left", stop).on_click(() => openOverlay({ mod: "agent-tabs", kind: "popup", width: 240,
+          height: Math.min(HIDDEN.max, hidden.length * HIDDEN.row + 2 * HIDDEN.pad), props: { hidden } }))
+        .child(side === "left" ? `‹ ${hidden.length}` : `${hidden.length} ›`));
+    // The strip fades out where it goes on. `window` here is Herdr's, not the global that paints.
+    const rect = () => PathBuilder.fill().move_to("0%", "0%").line_to("100%", "0%").line_to("100%", "100%").line_to("0%", "100%").close().build();
+    const fade = (side) => div().absolute().top(0).h_full().w(36).when(side === "left", el => el.left(0)).when(side === "right", el => el.right(0))
+      .child(globalThis.window.paint_path(rect(), Background.linear_gradient(side === "left" ? 270 : 90, `${t.chrome}00`, t.chrome)).absolute().top(0).left(0).size_full());
     const root = layout(), sidebar = find(root, "sidebar"), w = window();
     // Old saved rails and a dragged-narrow sidebar can be smaller than the window buttons.
     const lightsPadding = w?.platform === "macos" && w.titlebar === "none" && !w.fullscreen && root?.traffic_lights
@@ -354,10 +467,11 @@ export default class Tabs extends View {
     // At least 11px on the left, the sheet's corner radius, so the first tab's foot clears it.
     return h_flex().size_full().min_w(0).pl(lightsPadding).pr(12).gap(3).bg(t.chrome)
       .on_mouse_up("left", () => { this.pressed = null; })
-      .on_scroll_wheel(e => {
+      .on_scroll_wheel((e, cx) => {
         const step = wheelStep(this.swipe, e);
         const tab = step && tabFor(step, shown);
         if (tab) selectTab(tab);
+        this.measure(cx);
       })
       // With the sidebar hidden its own toggle goes too: a button here brings it back (as sheet-tabs).
       .when(Boolean(sidebar?.hidden), el => el.child(h_flex().h(TAB_HEIGHT).self_end().flex_none().items_center()
@@ -365,12 +479,15 @@ export default class Tabs extends View {
           .text_color(t.muted).hover(s => s.bg(t.hover).text_color(t.foreground)).tooltip("Show sidebar")
           .on_mouse_down("left", stop).on_click(() => run("layout.show", { id: "sidebar" }))
           .child(svg("mods/workspace-chrome/sidebar.svg").size(15)))))
-      // The strip scrolls; its scrollbar sits over the top of the row, not where the active tab meets the sheet.
+      // The strip scrolls; a count on each side says how many tabs are out of view there.
+      .when(hiddenLeft.length > 0, el => el.child(more("left", hiddenLeft)))
       .child(div().relative().flex_1().min_w(0).h_full()
         .child(h_flex().id("tab-scroll").h_full().items_end().overflow_x_scroll().track_scroll(this.scroll)
-          .on_size_change((_size, cx) => { if (active >= 0) { this.scroll.scroll_to_item(active); cx.notify(); } })
+          .on_size_change((_size, cx) => { if (active >= 0) { this.scroll.scroll_to_item(active); cx.notify(); } this.measure(cx); })
           .children(shown.map(item)))
-        .when(shown.length > 0, el => el.child(Scrollbar.horizontal("tab-scroll").viewport_from_layout().absolute().top(6).left(0).right(0).h(9))))
+        .when(hiddenLeft.length > 0, el => el.child(fade("left")))
+        .when(hiddenRight.length > 0, el => el.child(fade("right"))))
+      .when(hiddenRight.length > 0, el => el.child(more("right", hiddenRight)))
       .child(h_flex().id("tab-controls").h(TAB_HEIGHT).self_end().flex_none().items_center().gap(3)
       // A split button: + opens a terminal in the shown space, the chevron the New menu.
       .child(h_flex().id("tab-new-split").h(26).flex_none().items_center().rounded(6)
