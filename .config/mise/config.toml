@@ -20,3 +20,4 @@ shfmt = "latest"
 # Use ticktick-cli; .zshrc reserves ticktick for the desktop app.
 "npm:@ticktick/ticktick-cli" = { version = "latest", allow_low_downloads = true }
 "npm:skills" = "latest"
+"npm:chrome-devtools-mcp" = "latest"
