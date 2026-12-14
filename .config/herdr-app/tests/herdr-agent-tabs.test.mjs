@@ -246,4 +246,18 @@ describe("agent-tabs", () => {
     assert.equal(evaluate('inkOn("#f5f5dc")'), "#000000");
     assert.equal(evaluate('mix("#000000", "#ffffff", 0.5)'), "#808080");
   });
+
+  it("lists the tabs scrolled out of view on each side, nearest first", () => {
+    const at = (off, view, ids = ["a", "b", "c", "d"], widths = { a: 100, b: 100, c: 100, d: 100 }) =>
+      JSON.parse(evaluate("JSON.stringify(hiddenTabs(ids, new Map(Object.entries(widths)), off, view))", { ids, widths, off, view }));
+    assert.deepEqual(at(0, 400), { left: [], right: [] });
+    assert.deepEqual(at(0, 250), { left: [], right: ["c", "d"] });
+    assert.deepEqual(at(200, 200), { left: ["b", "a"], right: [] });
+    // A tab cut off at an edge counts as hidden, a rounding pixel doesn't.
+    assert.deepEqual(at(150, 200), { left: ["b", "a"], right: ["d"] });
+    assert.deepEqual(at(0.6, 399), { left: [], right: [] });
+    // Not laid out yet, or a tab not measured yet.
+    assert.deepEqual(at(0, 0), { left: [], right: [] });
+    assert.equal(at(0, 250, ["a", "new"]), null);
+  });
 });
