@@ -40,7 +40,7 @@ const ONE = "github.com/o/one";
 const PROJECTS = [{ id: ONE, name: "One", icon: { emoji: "\u{1F680}" }, updated_at: 1 }];
 
 function projectRow(status = "working", count = 2) {
-  const evaluate = loadMods(["projects/membership.js", "projects/store.js", "projects/start.js", "projects/main.js"], {
+  const evaluate = loadMods(["projects/membership.js", "projects/store.js", "projects/start.js", "projects/emoji.js", "projects/main.js"], {
     ...builders, shared: () => undefined,
   });
   const view = evaluate("new Projects()");

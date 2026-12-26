@@ -17,6 +17,7 @@ import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { spaces, panes, terminals, agents, focused, machines, run, exec, hc, home, appHome, readTextFile, writeTextFile, theme, shared, setShared, openOverlay, closeOverlay, props, layout, notify, nextCommand, checking, pickFolder, window, knownAgents, keys } from "herdr";
 import { GENERAL, ALL, allProject, PROJECT_LABEL, STORE_PATH, DIRS_PATH, FAVICON_DIR, PROJECT_SELECTED, PROJECT_LIST, PROJECT_DIRS, PROJECT_ACTIVE, PROJECT_LAST_TAB, PROJECT_PENDING, PROJECT_ACTION, PROJECT_START_SHOWN, PROJECT_FAVICONS, GRID, MENU, projectIconView, statusGlyph, gridRow, generalProject, liveProjects, projectLabelOf, withProjectPending, tabProjects, projectTabs, projectStatus, projectAgents, projectIcon, moveCommands, pickerProjects, pickerOverlay, PICKER_ROWS, MAIN_STACK, MAIN_START, MAIN_TAB, shownTabs, putAway, INBOX_PENDING, formatShortcut } from "./membership.js";
+import { EMOJI_WORDS } from "./emoji.js";
 import { startPlace, startAgents, startActions, startCommand, worktreeOverlay } from "./start.js";
 import { normalizeRemote, nameOf, mergeProjects, planSync, upsert, remove, listedProjects, searchProjects, freshTerminals, unlistedTerminals, undecidedTabs, autoLabels, touchActive, faviconSource, faviconBase, imageExt, iconCandidates } from "./store.js";
 
@@ -139,12 +140,35 @@ export function followFocus(tab, before, tabProject, freshTabs, selected, liveTa
   return project && project !== selected ? project : null;
 }
 
-// The icon field offers these, three rows of twelve. Any other emoji can be typed.
-const EMOJI = [
-  "🚀", "⚡", "🔥", "✨", "🎯", "💡", "🧠", "🤖", "🛠️", "⚙️", "🧪", "🐛",
-  "📦", "🗂️", "📚", "📝", "📊", "💰", "🛒", "🔒", "🌐", "☁️", "📱", "🖥️",
-  "🎨", "🎵", "🎮", "📷", "🎬", "🏠", "🌱", "🍕", "☕", "❤️", "⭐", "🦄",
-];
+const EMOJI = EMOJI_WORDS.split("\n").map((line) => {
+  const at = line.indexOf(" ");
+  return [line.slice(0, at), line.slice(at + 1).split(" ")];
+});
+// What the icon field offers before anything is typed.
+const POPULAR = ["🚀", "🔥", "✨", "🎯", "💡", "🧠", "🤖", "🛠️", "🧪", "🐛", "📦", "📚",
+  "📝", "📊", "💰", "🛒", "🔒", "🌐", "📱", "🎨", "🎵", "🎮", "🌱", "🦄"];
+const PICKS = 24;
+const ICON_HINT = "Search emoji, or paste a favicon URL";
+const isFavicon = (s) => /^https?:\/\//i.test(s.trim());
+const hasEmoji = (s) => /\p{Extended_Pictographic}/u.test(s);
+
+// Emoji whose words start with every typed word, best first: a whole word over a
+// prefix, and a word of the name over a keyword.
+export function searchEmoji(query, limit = PICKS) {
+  const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (!terms.length) return POPULAR.slice(0, limit);
+  const found = [];
+  for (const [emoji, words] of EMOJI) {
+    let score = 0;
+    for (const term of terms) {
+      const at = words.findIndex((w) => w.startsWith(term));
+      if (at < 0) { score = -1; break; }
+      score += (words[at] === term ? 2 : 1) + (at < 3 ? 1 : 0);
+    }
+    if (score >= 0) found.push([score, emoji]);
+  }
+  return found.sort((a, b) => b[0] - a[0]).slice(0, limit).map(([, emoji]) => emoji);
+}
 
 // What the create/edit dialog's icon field means: a URL is a favicon, anything else an emoji.
 export function iconFrom(text) {
@@ -539,7 +563,7 @@ export default class Projects extends View {
   }
 
   create() {
-    openOverlay({ mod: "projects", kind: "dialog", width: 480, height: 450, props: { dialog: "create" } });
+    openOverlay({ mod: "projects", kind: "dialog", width: 480, height: 420, props: { dialog: "create" } });
   }
 
   render(cx) {
@@ -615,7 +639,7 @@ export default class Projects extends View {
       if (it.kind === "worktree") openOverlay(worktreeOverlay(it, place));
       else run(...startCommand(it, place, spaces()));
     } else if (it.id === "show") act({ kind: "show", shown: it.shown });
-    else if (it.id === "edit") openOverlay({ mod: "projects", kind: "dialog", width: 480, height: 370, props: { dialog: "edit", project: p.project } });
+    else if (it.id === "edit") openOverlay({ mod: "projects", kind: "dialog", width: 480, height: 330, props: { dialog: "edit", project: p.project } });
     else if (it.id === "delete") act({ kind: "delete" });
   }
 
@@ -705,7 +729,7 @@ export default class Projects extends View {
   // The create dialog, filled in with the tab's repository; saving moves the tab into it.
   createFromPicker(p) {
     closeOverlay(p.overlay);
-    openOverlay({ mod: "projects", kind: "dialog", width: 480, height: 450, props: { dialog: "create", folder: p.create.dir, machine: p.create.machine, tab: p.picker } });
+    openOverlay({ mod: "projects", kind: "dialog", width: 480, height: 420, props: { dialog: "create", folder: p.create.dir, machine: p.create.machine, tab: p.picker } });
   }
 
   // The sidebar copy relabels the tab, since this popup's tasks end when it closes.
@@ -874,8 +898,8 @@ export default class Projects extends View {
       return state;
     };
     this.fields = editing
-      ? [field("Name", proj?.name ?? ""), field("Emoji or favicon URL", proj?.icon?.favicon ?? proj?.icon?.emoji ?? "")]
-      : [field("Name (default: the repository's name)", ""), field("Folder in a git repository", cwd), field("Emoji or favicon URL", "")];
+      ? [field("Name", proj?.name ?? ""), field(ICON_HINT, proj?.icon?.favicon ?? proj?.icon?.emoji ?? "")]
+      : [field("Name (default: the repository's name)", ""), field("Folder in a git repository", cwd), field(ICON_HINT, "")];
     // A prefilled field starts with the cursor after its text, not with the text selected.
     for (const f of this.fields) { const n = f.value().length; f.set_selected_range({ start: n, end: n }); }
     this.handle = cx.focus_handle();
@@ -891,7 +915,11 @@ export default class Projects extends View {
     const editing = p.dialog === "edit";
     const [nameField, dirField, iconField] = editing ? [this.fields[0], null, this.fields[1]] : this.fields;
     const name = nameField.value().trim();
-    const icon = iconFrom(iconField.value());
+    // A word typed as a search picks its best emoji.
+    const typed = iconField.value().trim();
+    const word = typed && !isFavicon(typed) && !hasEmoji(typed);
+    const icon = iconFrom(word ? searchEmoji(typed, 1)[0] ?? "" : typed);
+    if (word && !icon.emoji) { this.error = `No emoji matches "${typed}".`; cx.notify(); return; }
     const post = (fields) => {
       setShared(PROJECT_ACTION, { kind: "save", ...fields, name, icon, at: Date.now() });
       run("projects.act");
@@ -921,6 +949,24 @@ export default class Projects extends View {
       this.busy = false;
       cx.notify();
     });
+  }
+
+  // Search results for the icon field, or the popular ones; a click picks one.
+  // Its height stays the same, so the buttons don't move while typing.
+  emojiGrid(field, t) {
+    const typed = field.value().trim();
+    const picks = isFavicon(typed) ? [] : searchEmoji(hasEmoji(typed) ? "" : typed);
+    const note = (text) => div().pt(6).text_size(11).text_color(t.dim).child(text);
+    const cell = (e, i) => div().id(`pd-emoji-${i}`).size(28).flex().items_center().justify_center()
+      .rounded(6).text_size(15).cursor_pointer().hover((s) => s.bg(t.hover))
+      .when(e === typed, (el) => el.bg(t.selected))
+      .on_click((_e, cx) => { field.set_value(e); this.error = ""; cx.notify(); })
+      .child(e);
+    const rows = [0, PICKS / 2].map((at) => picks.slice(at, at + PICKS / 2)).filter((r) => r.length);
+    return v_flex().h(58).gap(2)
+      .when(isFavicon(typed), (el) => el.child(note("The website's favicon becomes the icon.")))
+      .when(!isFavicon(typed) && !picks.length, (el) => el.child(note(`No emoji matches "${typed}".`)))
+      .children(rows.map((r, n) => h_flex().gap(2).children(r.map((e, i) => cell(e, n * (PICKS / 2) + i)))));
   }
 
   renderDialog(p) {
@@ -989,13 +1035,7 @@ export default class Projects extends View {
             .hover((s) => s.bg(t.hover)).on_click((_e, cx) => { this.machine = m; this.error = ""; cx.notify(); })
             .child(m ?? "This computer")))))))
       .child(row("Icon", input(iconField)))
-      .child(hint("").child(v_flex().gap(2).children([0, 12, 24].map((at) => h_flex().gap(2)
-        .children(EMOJI.slice(at, at + 12).map((e, i) => div().id(`pd-emoji-${at + i}`).size(28).flex().items_center().justify_center()
-          .rounded(6).text_size(15).cursor_pointer().hover((s) => s.bg(t.hover))
-          .when(iconField.value().trim() === e, (el) => el.bg(t.selected))
-          .on_click((_e, cx) => { iconField.set_value(e); this.error = ""; cx.notify(); })
-          .child(e)))))))
-      .child(hint("An emoji, or a website address to use its favicon."))
+      .child(row("", this.emojiGrid(iconField, t)))
       .when(Boolean(this.error), (el) => el.child(hint(this.error).text_color(t.blocked)))
       .child(div().flex_1())
       .child(h_flex().gap(8).items_center()

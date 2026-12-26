@@ -13,7 +13,7 @@ const PROJECT = { id: ID, name: "Repo", icon: {}, shown: false, updated_at: 1 };
 const setup = ({ dirs = { "": { [ID]: "/home/me/repo" } }, cached = { "": [claude, codex, cursor, copilot, amp] }, asked = [] } = {}) => {
   const store = { "projects.list": [PROJECT], "projects.dirs": dirs, "new-menu.agents": cached };
   const ran = [], overlays = [], closed = [];
-  const evaluate = loadMods(["projects/membership.js", "projects/store.js", "projects/start.js", "projects/main.js"], {
+  const evaluate = loadMods(["projects/membership.js", "projects/store.js", "projects/start.js", "projects/emoji.js", "projects/main.js"], {
     ...builders,
     theme: () => namedTheme,
     shared: (key) => store[key], setShared: (key, value) => { store[key] = value; },
