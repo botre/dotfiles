@@ -139,6 +139,13 @@ export function followFocus(tab, before, tabProject, freshTabs, selected, liveTa
   return project && project !== selected ? project : null;
 }
 
+// The icon field offers these, three rows of twelve. Any other emoji can be typed.
+const EMOJI = [
+  "🚀", "⚡", "🔥", "✨", "🎯", "💡", "🧠", "🤖", "🛠️", "⚙️", "🧪", "🐛",
+  "📦", "🗂️", "📚", "📝", "📊", "💰", "🛒", "🔒", "🌐", "☁️", "📱", "🖥️",
+  "🎨", "🎵", "🎮", "📷", "🎬", "🏠", "🌱", "🍕", "☕", "❤️", "⭐", "🦄",
+];
+
 // What the create/edit dialog's icon field means: a URL is a favicon, anything else an emoji.
 export function iconFrom(text) {
   const s = String(text ?? "").trim();
@@ -532,7 +539,7 @@ export default class Projects extends View {
   }
 
   create() {
-    openOverlay({ mod: "projects", kind: "dialog", width: 480, height: 400, props: { dialog: "create" } });
+    openOverlay({ mod: "projects", kind: "dialog", width: 480, height: 450, props: { dialog: "create" } });
   }
 
   render(cx) {
@@ -608,7 +615,7 @@ export default class Projects extends View {
       if (it.kind === "worktree") openOverlay(worktreeOverlay(it, place));
       else run(...startCommand(it, place, spaces()));
     } else if (it.id === "show") act({ kind: "show", shown: it.shown });
-    else if (it.id === "edit") openOverlay({ mod: "projects", kind: "dialog", width: 480, height: 300, props: { dialog: "edit", project: p.project } });
+    else if (it.id === "edit") openOverlay({ mod: "projects", kind: "dialog", width: 480, height: 370, props: { dialog: "edit", project: p.project } });
     else if (it.id === "delete") act({ kind: "delete" });
   }
 
@@ -698,7 +705,7 @@ export default class Projects extends View {
   // The create dialog, filled in with the tab's repository; saving moves the tab into it.
   createFromPicker(p) {
     closeOverlay(p.overlay);
-    openOverlay({ mod: "projects", kind: "dialog", width: 480, height: 400, props: { dialog: "create", folder: p.create.dir, machine: p.create.machine, tab: p.picker } });
+    openOverlay({ mod: "projects", kind: "dialog", width: 480, height: 450, props: { dialog: "create", folder: p.create.dir, machine: p.create.machine, tab: p.picker } });
   }
 
   // The sidebar copy relabels the tab, since this popup's tasks end when it closes.
@@ -982,6 +989,12 @@ export default class Projects extends View {
             .hover((s) => s.bg(t.hover)).on_click((_e, cx) => { this.machine = m; this.error = ""; cx.notify(); })
             .child(m ?? "This computer")))))))
       .child(row("Icon", input(iconField)))
+      .child(hint("").child(v_flex().gap(2).children([0, 12, 24].map((at) => h_flex().gap(2)
+        .children(EMOJI.slice(at, at + 12).map((e, i) => div().id(`pd-emoji-${at + i}`).size(28).flex().items_center().justify_center()
+          .rounded(6).text_size(15).cursor_pointer().hover((s) => s.bg(t.hover))
+          .when(iconField.value().trim() === e, (el) => el.bg(t.selected))
+          .on_click((_e, cx) => { iconField.set_value(e); this.error = ""; cx.notify(); })
+          .child(e)))))))
       .child(hint("An emoji, or a website address to use its favicon."))
       .when(Boolean(this.error), (el) => el.child(hint(this.error).text_color(t.blocked)))
       .child(div().flex_1())

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
-import { loadMods, plain } from "./mod-source.mjs";
+import { builders, loadMods, namedTheme, plain } from "./mod-source.mjs";
 
 const evaluate = loadMods(["projects/membership.js", "projects/store.js", "projects/main.js"]);
 const run = (expression, values) => plain(evaluate(`(${expression})`, values));
@@ -380,5 +380,14 @@ describe("projects: favicon from a site", () => {
     assert.equal(imageExt("https://x.io/logo.JPEG?v=2"), "jpg");
     assert.equal(imageExt("https://www.example.com/"), null);
   });
-});
 
+  it("offers emoji under the icon field", () => {
+    const field = (v) => ({ v, value() { return this.v; } });
+    const render = loadMods(["projects/membership.js", "projects/store.js", "projects/main.js"], {
+      ...builders, Input: { new: () => builders.div() }, theme: () => namedTheme, shared: () => undefined, machines: () => [], home: () => "/h",
+    });
+    const dialog = JSON.stringify(render("Object.assign(Object.create(Projects.prototype), { fields, machine: null }).renderDialog({ dialog: \"create\" })",
+      { fields: [field(""), field("/x"), field("🦄")] }).calls);
+    assert.equal(dialog.match(/pd-emoji-\d+/g).length, 36);
+  });
+});
