@@ -57,7 +57,7 @@ describe("projects: move to project", () => {
   const setup = ({ panes = [{ tab: "tb1", terminal: "t1" }, { tab: "tb1", terminal: "vps/t2" }], fail = false, labels = {}, git = { code: 1, stdout: "", stderr: "" } } = {}) => {
     const shared = { "projects.list": LIST, "projects.selected": TWO, "projects.favicons": {} };
     const hcCalls = [], notes = [], ran = [], closed = [], opened = [], execs = [];
-    const evaluate = loadMods(["projects/membership.js", "projects/store.js", "projects/start.js", "projects/main.js"], {
+    const evaluate = loadMods(["projects/membership.js", "projects/store.js", "projects/start.js", "projects/emoji.js", "projects/main.js"], {
       ...builders,
       theme: () => t, shared: (key) => shared[key], setShared: (key, value) => { shared[key] = value; },
       panes: () => panes, spaces: () => [{ id: "sp1", tabs: [{ id: "tb1" }, { id: "tb2" }] }],
@@ -169,7 +169,7 @@ describe("projects: move to project", () => {
     for (let i = 0; i < 3; i++) handler({ key: "down" }, cx);
     handler({ key: "enter" }, cx);
     assert.deepEqual(closed, ["o1"]);
-    assert.deepEqual(plain(opened), [{ mod: "projects", kind: "dialog", width: 480, height: 450, props: { dialog: "create", folder: "/srv/new", machine: "vps", tab: "tb1" } }]);
+    assert.deepEqual(plain(opened), [{ mod: "projects", kind: "dialog", width: 480, height: 420, props: { dialog: "create", folder: "/srv/new", machine: "vps", tab: "tb1" } }]);
   });
 
   it("moves the tab into a project created from its picker", async () => {

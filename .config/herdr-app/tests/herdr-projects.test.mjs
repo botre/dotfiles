@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { builders, loadMods, namedTheme, plain } from "./mod-source.mjs";
 
-const evaluate = loadMods(["projects/membership.js", "projects/store.js", "projects/main.js"]);
+const evaluate = loadMods(["projects/membership.js", "projects/store.js", "projects/emoji.js", "projects/main.js"]);
 const run = (expression, values) => plain(evaluate(`(${expression})`, values));
 const mods = (path) => readFileSync(new URL(`../mods/${path}`, import.meta.url), "utf8");
 
@@ -205,7 +205,7 @@ describe("projects", () => {
     const host = { spaces: [], panes: [], terminals: [], focus: null };
     const store = { "projects.selected": selected, "projects.list": [{ id: "github.com/o/x", name: "X" }] };
     const ran = [], labelled = [];
-    const load = loadMods(["projects/membership.js", "projects/store.js", "projects/main.js"], {
+    const load = loadMods(["projects/membership.js", "projects/store.js", "projects/emoji.js", "projects/main.js"], {
       spaces: () => host.spaces, panes: () => host.panes, terminals: () => host.terminals, agents: () => [], machines: () => [],
       focused: () => ({ tab: host.focus }), shared: (k) => store[k], setShared: (k, v) => { store[k] = v; },
       run: (...args) => ran.push(plain(args)), hc: async (args) => { labelled.push(plain(args)); return { code: 0 }; }, notify() {},
@@ -381,13 +381,21 @@ describe("projects: favicon from a site", () => {
     assert.equal(imageExt("https://www.example.com/"), null);
   });
 
-  it("offers emoji under the icon field", () => {
+  it("searches emoji by name and keyword, and offers popular ones before a search", () => {
+    assert.equal(run('searchEmoji("")').length, 24);
+    assert.equal(run('searchEmoji("rocket")')[0], "🚀");
+    assert.equal(run('searchEmoji("money bag")')[0], "💰");
+    assert.ok(run('searchEmoji("space")').includes("🚀"));
+    assert.deepEqual(run('searchEmoji("zzqx")'), []);
+  });
+
+  it("shows 24 emoji under the icon field", () => {
     const field = (v) => ({ v, value() { return this.v; } });
-    const render = loadMods(["projects/membership.js", "projects/store.js", "projects/main.js"], {
+    const render = loadMods(["projects/membership.js", "projects/store.js", "projects/emoji.js", "projects/main.js"], {
       ...builders, Input: { new: () => builders.div() }, theme: () => namedTheme, shared: () => undefined, machines: () => [], home: () => "/h",
     });
     const dialog = JSON.stringify(render("Object.assign(Object.create(Projects.prototype), { fields, machine: null }).renderDialog({ dialog: \"create\" })",
-      { fields: [field(""), field("/x"), field("🦄")] }).calls);
-    assert.equal(dialog.match(/pd-emoji-\d+/g).length, 36);
+      { fields: [field(""), field("/x"), field("")] }).calls);
+    assert.equal(dialog.match(/pd-emoji-\d+/g).length, 24);
   });
 });

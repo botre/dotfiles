@@ -82,7 +82,7 @@ describe("projects: start page render", () => {
     const ran = [];
     const overlays = [];
     let focused = 0;
-    const evaluate = loadMods(["projects/membership.js", "projects/store.js", "projects/start.js", "projects/main.js"], {
+    const evaluate = loadMods(["projects/membership.js", "projects/store.js", "projects/start.js", "projects/emoji.js", "projects/main.js"], {
       ...builders,
       theme: () => t, shared: (key) => shared[key], setShared: (key, value) => { shared[key] = value; },
       spaces: () => spaces, machines: () => [], home: () => "/home/me", window: () => ({ platform: "linux" }),
