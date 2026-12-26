@@ -1,7 +1,7 @@
 import { View, div, svg, image, PathBuilder, Background } from "gpui-kit";
 import { h_flex, v_flex, ScrollHandle } from "gpui-base";
 import { spaces, panes, terminals, focused, run, openOverlay, closeOverlay, props, theme, window, shared, setShared, layout, settings, nextCommand } from "herdr";
-import { GENERAL, ALL, PROJECT_SELECTED, PROJECT_LIST, PROJECT_PENDING, PROJECT_START_SHOWN, MAIN_STACK, MAIN_START, GRID, liveProjects, tabProjects, projectTabs, projectLabelOf, mainChild, shownTabs, INBOX_PENDING } from "./projects.js";
+import { GENERAL, ALL, PROJECT_SELECTED, PROJECT_LIST, PROJECT_PENDING, PROJECT_START_SHOWN, MAIN_STACK, MAIN_START, GRID, liveProjects, tabProjects, projectTabs, projectLabelOf, mainChild, shownTabs, revealStep, INBOX_PENDING, TAB_REVEAL, TAB_REVEALED } from "./projects.js";
 
 // Claude Code and Codex as clean one-colour marks: the shipped icons are a pixel
 // sprite that blurs when scaled and a logo on a white square.
@@ -64,8 +64,8 @@ function selectedTabs({ allSpaces, allPanes, terms } = snapshot()) {
 
 // What the bar shows now: the selected project's visible tabs, and under All
 // one of each mod tab (each space may have its own).
-function barTabs(snap = snapshot(), tabs = selectedTabs(snap)) {
-  const shown = visibleTabs(tabs, snap.allPanes, snap.terms);
+function barTabs(snap = snapshot(), tabs = selectedTabs(snap), keep = shared(TAB_REVEALED)) {
+  const shown = visibleTabs(tabs, snap.allPanes, snap.terms, shared(INBOX_PENDING), Date.now(), keep);
   return shared(PROJECT_SELECTED) === ALL ? oneModTab(shown, snap.allPanes) : shown;
 }
 
@@ -134,9 +134,21 @@ export function closeStep(before, focusedNow, live, tabs, shown) {
   return { neighbour: null, bar: { ids: shown.map((x) => x.id), active: shown.some((x) => x.active) ? focusedNow : null } };
 }
 
+// Where focus goes when the tab in view got parked or snoozed and was not opened
+// on purpose: the bar's next tab after it, else the one before, else its first.
+// before: the bar at the last draw; shown: what the bar shows now.
+export function awayStep(before, focusedNow, shown) {
+  if (!shown.length || shown.some((t) => t.id === focusedNow)) return null;
+  const ids = before?.ids ?? [];
+  const at = ids.indexOf(focusedNow);
+  const order = at < 0 ? [] : [...ids.slice(at + 1), ...ids.slice(0, at).reverse()];
+  const id = order.find((x) => shown.some((t) => t.id === x));
+  return shown.find((t) => t.id === id) ?? shown[0];
+}
+
 // The tabs the bar shows (shownTabs in projects.js), from the host's lists now.
-export const visibleTabs = (tabs, all = panes(), terms = new Map(terminals().map((k) => [k.address, k])), pending = shared(INBOX_PENDING), now = Date.now()) =>
-  shownTabs(tabs, all, terms, pending, now);
+export const visibleTabs = (tabs, all = panes(), terms = new Map(terminals().map((k) => [k.address, k])), pending = shared(INBOX_PENDING), now = Date.now(), keep = shared(TAB_REVEALED)) =>
+  shownTabs(tabs, all, terms, pending, now, keep);
 
 // alt-1..9 and the next/prev keys go by the tabs the bar shows, not by every tab.
 export function tabFor(command, tabs) {
@@ -358,12 +370,23 @@ export default class Tabs extends View {
       const tab = space?.tabs.find((x) => x.id === this.newTab.id);
       if (tab) tabs = [...tabs, { ...tab, active: true, space: space.id, machine: space.machine ?? null }];
     }
-    const shown = barTabs(snap, tabs);
+    // A parked tab in view stays only when it was opened on purpose.
+    const parked = Boolean(nowFocused) && !shownTabs([{ id: nowFocused }], snap.allPanes, snap.terms, shared(INBOX_PENDING)).length;
+    const ask = shared(TAB_REVEAL);
+    const askTab = ask && snap.allPanes.find((p) => p.pane === ask.pane)?.tab;
+    this.reveal = revealStep(this.reveal, nowFocused, live, parked, askTab ? { tab: askTab, at: ask.at } : null);
+    const keep = this.reveal.revealed;
+    if ((shared(TAB_REVEALED) ?? null) !== keep) cx.timer.after(0, () => setShared(TAB_REVEALED, keep));
+    const shown = barTabs(snap, tabs, keep);
     // Each tab's program, from the one pane read.
     const programs = tabPrograms(snap.allPanes);
     // The tab in view just closed and focus left the bar: show the bar's neighbour.
-    const { neighbour, bar } = closeStep(this.lastBar, nowFocused, live, tabs, shown);
-    this.lastBar = bar;
+    const before = this.lastBar;
+    const step = closeStep(before, nowFocused, live, tabs, shown);
+    // The tab in view was put away: show the bar's neighbour instead.
+    const away = !step.neighbour && parked && !keep && live.has(nowFocused) ? awayStep(before, nowFocused, shown) : null;
+    const neighbour = step.neighbour ?? away;
+    this.lastBar = away ? { ids: shown.map((x) => x.id), active: away.id } : step.bar;
     if (neighbour) selectTab(neighbour);
     // Keep the active tab in view: index into the tabs the bar shows.
     const active = shown.findIndex(tab => tab.active);

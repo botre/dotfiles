@@ -232,6 +232,11 @@ export const INBOX_SNOOZED = "inbox.snoozed";
 export const INBOX_SETTLED = "inbox.settled";
 const AWAY_SETTLED_RE = /^(\d+):(\d+)$/;
 export const INBOX_PENDING = "agent-list.pending";
+// The agents list asks to open an agent here ({ pane, at }); the bar shares the
+// tab it keeps in view though parked, so the projects sidebar agrees with it.
+export const TAB_REVEAL = "agent-tabs.reveal";
+export const TAB_REVEALED = "agent-tabs.revealed";
+const REVEAL_MS = 2000;
 const AWAY_PENDING_MS = 5000;
 const AWAY_NUMBER_RE = /^\d+$/;
 
@@ -251,17 +256,32 @@ export function putAway(pane, terms, pending, now = Date.now()) {
 }
 
 // The tabs the bar shows: all but those whose every agent is snoozed or
-// parked. The tab in view always shows, and a tab without an agent never
-// hides. A put-away terminal counts as an agent even while it reports no
-// status (Herdr marks a program as an agent only once it does).
-export function shownTabs(tabs, allPanes, terms, pending, now = Date.now()) {
+// parked. keep, a tab opened on purpose, shows anyway, and a tab without an
+// agent never hides. A put-away terminal counts as an agent even while it
+// reports no status (Herdr marks a program as an agent only once it does).
+export function shownTabs(tabs, allPanes, terms, pending, now = Date.now(), keep = null) {
   return (tabs ?? []).filter((tab) => {
-    if (tab.active) return true;
+    if (keep && tab.id === keep) return true;
     const mine = (allPanes ?? []).filter((p) => p.tab === tab.id && p.terminal);
     const away = new Set(mine.filter((p) => putAway(p, terms, pending, now)).map((p) => p.terminal));
     const agents = mine.filter((p) => p.program?.agent || p.status || away.has(p.terminal));
     return !(agents.length && agents.every((p) => away.has(p.terminal)));
   });
+}
+
+// Whether the tab in view stays in view while parked: only when it was opened
+// on purpose. Focus that moved there from a tab still open was; focus that fell
+// there because the tab before closed, or a tab that got parked while in view,
+// was not. ask: the agents list's last open, as { tab, at }. Returns what the
+// next step goes by; its revealed is the tab to keep, or null.
+export function revealStep(prev, focused, live, parked, ask, now = Date.now()) {
+  const asked = ask && ask.at > (prev?.askedAt ?? 0) && now - ask.at < REVEAL_MS ? ask : null;
+  let revealed;
+  if (asked && asked.tab === focused) revealed = focused;
+  else if (focused !== prev?.focused) revealed = prev?.focused && live.has(prev.focused) ? focused : null;
+  else revealed = prev.parked ? prev.revealed : null;
+  const askedAt = asked && asked.tab === focused ? asked.at : prev?.askedAt ?? 0;
+  return { focused, parked, revealed: revealed ?? null, askedAt };
 }
 
 // A key binding as Herdr 0.1.19 labels it everywhere ("ctrl-shift-t" reads "Ctrl ⇧ T", or

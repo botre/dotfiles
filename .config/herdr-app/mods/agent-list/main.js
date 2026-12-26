@@ -9,7 +9,7 @@ import { agents, terminals, panes, focused, spaces, run, theme, shared, setShare
 import { SessionTracker } from "./sessions.js";
 import { helperName } from "./model.js";
 import { OBSERVATIONS } from "./conversations.js";
-import { GENERAL, generalProject, PROJECT_LIST, PROJECT_PENDING, PROJECT_FAVICONS, PROJECT_DIRS, GRID, MENU, projectIconView, statusGlyph, statusSlot, gridRow, liveProjects, projectRank, tabProjects, projectIcon, PROJECT_ACTION, formatShortcut } from "./projects.js";
+import { GENERAL, generalProject, PROJECT_LIST, PROJECT_PENDING, PROJECT_FAVICONS, PROJECT_DIRS, GRID, MENU, projectIconView, statusGlyph, statusSlot, gridRow, liveProjects, projectRank, tabProjects, projectIcon, PROJECT_ACTION, formatShortcut, TAB_REVEAL } from "./projects.js";
 import { machineChoices, machineOf, moveAgent } from "./move.js";
 import { SETTLED, SNOOZED, PENDING, ACTION, parseSettled, parseSnoozed, labelOf, withPending, presets, wakeLabel, reference } from "./inbox.js";
 
@@ -22,6 +22,14 @@ const GRACE = 2000;
 const UNDO_MS = 5000;
 const UNDO_ICON = "mods/agent-list/undo.svg";
 const PARK_ICON = "mods/agent-list/park.svg";
+
+// Opens an agent the person picked. The tab bar then keeps its tab in view even
+// when it is parked (agent-tabs, revealStep).
+function openPane(pane) {
+  if (!pane) return;
+  setShared(TAB_REVEAL, { pane, at: Date.now() });
+  run("pane.focus", { pane });
+}
 const PLAY_ICON = "mods/agent-list/play.svg";
 const X_ICON = "mods/workspace-chrome/x.svg";
 // Shared by the resume mod: sessions that a restart left waiting in their tab.
@@ -445,7 +453,7 @@ export default class Agents extends View {
           else if (this.hovered === key) this.hovered = null;
           cx.notify();
         })
-        .on_click(() => run("pane.focus", { pane: pane.pane }));
+        .on_click(() => openPane(pane.pane));
     };
     return [header, ...waiting.map(row)];
   }
@@ -809,7 +817,7 @@ export default class Agents extends View {
       .when(on, (el) => el.bg(t.raised))
       .hover((s) => s.bg(t.hover))
       // A kept sub-agent has a pane to go to; one without only peeks.
-      .on_click(() => (this.listed.has(k.address) ? run("pane.focus", { terminal: k.address }) : this.peek(k.address)))
+      .on_click(() => (this.listed.has(k.address) ? openPane(panes().find((p) => p.terminal === k.address)?.pane) : this.peek(k.address)))
       .children(s.lines.map(l => div().self_start().mt(-4).w(9).h(17).mr(4).flex_none()
         .when(Boolean(l), el => el.border_l(1.5).border_color(t.input))
         .when(l === "└" || l === "├", el => el.border_b(1.5).rounded_bl(6))))
@@ -949,7 +957,7 @@ export default class Agents extends View {
           .gap(4)
           .when(a.focused, (el) => el.bg(t.selected))
           .hover((s) => s.bg(t.hover))
-          .on_click(() => run("pane.focus", { pane: a.pane }))
+          .on_click(() => openPane(a.pane))
           .child(div().whitespace_nowrap().text_color(a.focused ? t.foreground : t.muted).child(String(i + 1)))
           .child(this.status(t, shown)));
       }
@@ -969,7 +977,7 @@ export default class Agents extends View {
         .when(a.focused, (el) => el.bg(t.selected))
         .cursor_pointer()
         .hover((s) => s.bg(t.hover))
-        .on_click(() => run("pane.focus", { pane: a.pane }))
+        .on_click(() => openPane(a.pane))
         .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); this.openMenu(a); });
     };
 
@@ -1020,7 +1028,7 @@ export default class Agents extends View {
           else if (this.hovered === a.address) this.hovered = null;
           cx.notify();
         })
-        .on_click(() => run("pane.focus", { pane: a.pane }))
+        .on_click(() => openPane(a.pane))
         .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); this.openMenu(a); });
     };
 
