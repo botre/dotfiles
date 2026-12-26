@@ -169,7 +169,7 @@ describe("projects: move to project", () => {
     for (let i = 0; i < 3; i++) handler({ key: "down" }, cx);
     handler({ key: "enter" }, cx);
     assert.deepEqual(closed, ["o1"]);
-    assert.deepEqual(plain(opened), [{ mod: "projects", kind: "dialog", width: 480, height: 400, props: { dialog: "create", folder: "/srv/new", machine: "vps", tab: "tb1" } }]);
+    assert.deepEqual(plain(opened), [{ mod: "projects", kind: "dialog", width: 480, height: 450, props: { dialog: "create", folder: "/srv/new", machine: "vps", tab: "tb1" } }]);
   });
 
   it("moves the tab into a project created from its picker", async () => {
