@@ -20,7 +20,7 @@ const RECENT_ROWS = 10;
 // The tabs that can be shown now: every tab, less parked and snoozed ones (the tab in view stays).
 export function reachableTabs(allSpaces, allPanes, terms, pending, focusedTab) {
   const tabs = allSpaces.flatMap((s) => (s.tabs ?? []).map((t) => ({ ...t, active: t.id === focusedTab })));
-  return new Set(shownTabs(tabs, allPanes, terms, pending).map((t) => t.id));
+  return new Set(shownTabs(tabs, allPanes, terms, pending, Date.now(), focusedTab).map((t) => t.id));
 }
 
 // A recent tab's row: its name (or its program's, when nobody named it) and its project's.

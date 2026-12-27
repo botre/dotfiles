@@ -20,7 +20,7 @@ describe("agent-tabs", () => {
     assert.deepEqual(ids("oneModTab(tabs, all)", { tabs, all }), ["a", "o2", "mix", "f1"]);
   });
 
-  it("hides a tab only when every agent in it is snoozed, and never the tab in view", () => {
+  it("hides a tab only when every agent in it is snoozed, unless it was opened on purpose", () => {
     const space = { tabs: [tab("a"), tab("b"), tab("c"), tab("d", true), tab("e"), tab("f"), tab("g")] };
     const all = [
       agentPane("a", "t1"),
@@ -41,8 +41,9 @@ describe("agent-tabs", () => {
       ["t8", { labels: { "inbox.snoozed": "5000" } }],
     ]);
     const pending = { t7: { "inbox.snoozed": "5000", at: 900 } };
-    assert.deepEqual(ids("visibleTabs(space.tabs, all, terms, pending, 1000)", { space, all, terms, pending }), ["b", "d", "e"]);
-    assert.deepEqual(ids("visibleTabs(space.tabs, all, terms, pending, 9000)", { space, all, terms, pending }), ["a", "b", "c", "d", "e", "f", "g"]);
+    assert.deepEqual(ids("visibleTabs(space.tabs, all, terms, pending, 1000, null)", { space, all, terms, pending }), ["b", "e"]);
+    assert.deepEqual(ids("visibleTabs(space.tabs, all, terms, pending, 1000, \"d\")", { space, all, terms, pending }), ["b", "d", "e"]);
+    assert.deepEqual(ids("visibleTabs(space.tabs, all, terms, pending, 9000, null)", { space, all, terms, pending }), ["a", "b", "c", "d", "e", "f", "g"]);
   });
 
   it("hides a tab whose agents are all settled, until one works, needs you or starts a new turn", () => {
@@ -65,8 +66,54 @@ describe("agent-tabs", () => {
       ["t7", { ...settled(0), turn: 0 }],
     ]);
     const pending = { t6: { "inbox.settled": "900:0", at: 900 } };
-    // a: settled; b: one snoozed, one settled; c: works again; d: a newer turn; e: just settled; f: in view.
-    assert.deepEqual(ids("visibleTabs(space.tabs, all, terms, pending, 1000)", { space, all, terms, pending }), ["c", "d", "f"]);
+    // a: settled; b: one snoozed, one settled; c: works again; d: a newer turn; e: just settled; f: in view, parked.
+    assert.deepEqual(ids("visibleTabs(space.tabs, all, terms, pending, 1000, null)", { space, all, terms, pending }), ["c", "d"]);
+    assert.deepEqual(ids("visibleTabs(space.tabs, all, terms, pending, 1000, \"f\")", { space, all, terms, pending }), ["c", "d", "f"]);
+  });
+
+  describe("a parked tab in view", () => {
+    const live = new Set(["a", "b", "p"]);
+    const step = (prev, focused, parked, ask = null, alive = live) => evaluate("revealStep(prev, focused, alive, parked, ask, 10000)", { prev, focused, alive, parked, ask });
+
+    it("goes when the last agent left in view is parked", () => {
+      const viewing = step(step(null, "a", false), "a", false);
+      assert.equal(step(viewing, "a", true).revealed, null);
+    });
+
+    it("goes when the last other agent closes and focus falls on a parked tab", () => {
+      const viewing = step(step(null, "x", false, null, new Set(["x", "p"])), "x", false, null, new Set(["x", "p"]));
+      assert.equal(step(viewing, "p", true, null, new Set(["p"])).revealed, null);
+    });
+
+    it("stays gone when the selected project changes but focus does not", () => {
+      const fallen = step(step(null, "a", false), "a", true);
+      assert.equal(step(fallen, "a", true).revealed, null);
+    });
+
+    it("stays when the agents list opened it, even with focus already there", () => {
+      const fallen = step(step(null, "p", false), "p", true);
+      const opened = step(fallen, "p", true, { tab: "p", at: 9500 });
+      assert.equal(opened.revealed, "p");
+      assert.equal(step(opened, "p", true, { tab: "p", at: 9500 }).revealed, "p");
+    });
+
+    it("stays when focus moved to it from a tab still open", () => {
+      const viewing = step(step(null, "a", false), "a", false);
+      assert.equal(step(viewing, "p", true).revealed, "p");
+    });
+
+    it("hands focus to the bar's neighbour when it is put away", () => {
+      const before = { ids: ["a", "p", "b"], active: "p" };
+      assert.equal(evaluate("awayStep(before, 'p', shown).id", { before, shown: [tab("a"), tab("b")] }), "b");
+      assert.equal(evaluate("awayStep(before, 'p', shown).id", { before, shown: [tab("a")] }), "a");
+      assert.equal(evaluate("awayStep(before, 'p', shown)", { before, shown: [] }), null);
+      assert.equal(evaluate("awayStep(before, 'b', shown)", { before, shown: [tab("b")] }), null);
+    });
+
+    it("ignores an old request to open it", () => {
+      const fallen = step(step(null, "p", false), "p", true);
+      assert.equal(step(fallen, "p", true, { tab: "p", at: 1000 }).revealed, null);
+    });
   });
 
   it("numbers and steps through the tabs the bar shows", () => {

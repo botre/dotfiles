@@ -16,7 +16,7 @@
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { spaces, panes, terminals, agents, focused, machines, run, exec, hc, home, appHome, readTextFile, writeTextFile, theme, shared, setShared, openOverlay, closeOverlay, props, layout, notify, nextCommand, checking, pickFolder, window, knownAgents, keys } from "herdr";
-import { GENERAL, ALL, allProject, PROJECT_LABEL, STORE_PATH, DIRS_PATH, FAVICON_DIR, PROJECT_SELECTED, PROJECT_LIST, PROJECT_DIRS, PROJECT_ACTIVE, PROJECT_LAST_TAB, PROJECT_PENDING, PROJECT_ACTION, PROJECT_START_SHOWN, PROJECT_FAVICONS, GRID, MENU, projectIconView, statusGlyph, gridRow, generalProject, liveProjects, projectLabelOf, withProjectPending, tabProjects, projectTabs, projectStatus, projectAgents, projectIcon, moveCommands, pickerProjects, pickerOverlay, PICKER_ROWS, MAIN_STACK, MAIN_START, MAIN_TAB, shownTabs, putAway, INBOX_PENDING, formatShortcut } from "./membership.js";
+import { GENERAL, ALL, allProject, PROJECT_LABEL, STORE_PATH, DIRS_PATH, FAVICON_DIR, PROJECT_SELECTED, PROJECT_LIST, PROJECT_DIRS, PROJECT_ACTIVE, PROJECT_LAST_TAB, PROJECT_PENDING, PROJECT_ACTION, PROJECT_START_SHOWN, PROJECT_FAVICONS, TAB_REVEALED, GRID, MENU, projectIconView, statusGlyph, gridRow, generalProject, liveProjects, projectLabelOf, withProjectPending, tabProjects, projectTabs, projectStatus, projectAgents, projectIcon, moveCommands, pickerProjects, pickerOverlay, PICKER_ROWS, MAIN_STACK, MAIN_START, MAIN_TAB, shownTabs, putAway, INBOX_PENDING, formatShortcut } from "./membership.js";
 import { EMOJI_WORDS } from "./emoji.js";
 import { startPlace, startAgents, startActions, startCommand, worktreeOverlay } from "./start.js";
 import { normalizeRemote, nameOf, mergeProjects, planSync, upsert, remove, listedProjects, searchProjects, freshTerminals, unlistedTerminals, undecidedTabs, autoLabels, touchActive, faviconSource, faviconBase, imageExt, iconCandidates } from "./store.js";
@@ -388,7 +388,7 @@ export default class Projects extends View {
 
   // Shows a project: its tabs fill the tab bar, and unless the tab in view is
   // one of them, the one last shown there (or its first) comes into view.
-  // Parked and snoozed tabs stay put away. With { starting: true } something new
+  // Parked and snoozed tabs stay put away, unless the one in view was opened on purpose. With { starting: true } something new
   // is about to open there and take focus, so no old tab is brought up first.
   select(id, { starting = false } = {}) {
     setShared(PROJECT_SELECTED, id);
@@ -397,7 +397,7 @@ export default class Projects extends View {
     const sp = spaces(), ps = panes();
     const terms = new Map(terminals().map((k) => [k.address, k]));
     const tabProject = tabProjects(sp, ps, terms, this.known(), shared(PROJECT_PENDING));
-    const tabs = shownTabs(projectTabs(sp, id, tabProject, focused()?.tab), ps, terms, shared(INBOX_PENDING));
+    const tabs = shownTabs(projectTabs(sp, id, tabProject, focused()?.tab), ps, terms, shared(INBOX_PENDING), Date.now(), shared(TAB_REVEALED));
     // The main area flips now, not when the tab bar next draws: the start page
     // for a project with no tab, its tabs otherwise.
     const stacked = JSON.stringify(layout() ?? {}).includes(`"${MAIN_STACK}"`);
