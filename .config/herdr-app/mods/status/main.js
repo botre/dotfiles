@@ -1,5 +1,7 @@
-// The shown branch's pull request, checks and review state. A click opens it
-// in the browser. Reads `gh` every two minutes and when the space or branch changes.
+// The shown branch's pull request, checks and review state, and how far the branch
+// is ahead of and behind its upstream. A click opens the PR in the browser. Reads `gh`
+// when the space or branch changes, then every five minutes, or every minute while
+// checks run; the ahead and behind counts every 30 seconds.
 
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex } from "gpui-base";
@@ -9,7 +11,9 @@ import { spaces, agents, panes, focused, theme, run, window, keys, exec, shared 
 // sprite that blurs when scaled and a logo on a white square.
 const BRAND = { claude: ["mods/agent-list/icons/claude.svg", "#D97757"], codex: ["mods/agent-list/icons/codex.svg", "#6F7DFF"] };
 
-const EVERY = 2 * 60 * 1000;
+const CALM = 5 * 60 * 1000;
+const BUSY = 60 * 1000;
+const COUNT_EVERY = 30 * 1000;
 // The agents list publishes each agent's times here (agent-list/sessions.js).
 const TIMES = "agents.times";
 const FAILED = new Set(["FAILURE", "ERROR", "TIMED_OUT", "CANCELLED", "ACTION_REQUIRED", "STARTUP_FAILURE"]);
@@ -63,6 +67,28 @@ export function agentTimes(times, now = Date.now()) {
     times.startedAt && ["Session", duration(now - times.startedAt), "Session length, idle time included, since launch or resume"],
     times.updatedAt && ["Updated", clock(times.updatedAt, now), "Its last report of what it works on"],
   ].filter(Boolean);
+}
+
+// `git rev-list --left-right --count @{upstream}...HEAD` prints "behind ahead".
+// Null when there's no upstream or both are zero, so a synced branch shows nothing.
+export function aheadBehind(stdout) {
+  const m = /^(\d+)\s+(\d+)/.exec(String(stdout ?? "").trim());
+  if (!m) return null;
+  const behind = Number(m[1]), ahead = Number(m[2]);
+  return ahead || behind ? { ahead, behind } : null;
+}
+
+async function readSync(at) {
+  const r = await exec("git", ["rev-list", "--left-right", "--count", "@{upstream}...HEAD"], { cwd: at.cwd, on: at.on, timeout: 5000 }).catch(() => null);
+  return aheadBehind(r?.code === 0 ? r.stdout : "");
+}
+
+// "↑2 ↓1": commits to push and to pull.
+function syncItem(t, { ahead, behind }) {
+  return h_flex().id("branch-sync").gap(6).items_center().text_color(t.dim)
+    .tooltip([ahead && `${ahead} to push`, behind && `${behind} to pull`].filter(Boolean).join(", "))
+    .when(ahead > 0, (el) => el.child(`↑${ahead}`))
+    .when(behind > 0, (el) => el.child(`↓${behind}`));
 }
 
 // statusCheckRollup mixes check runs (status, conclusion) and commit
@@ -135,24 +161,42 @@ export default class WorkspaceStatus extends View {
     });
     // The agent's times count up.
     cx.timer.every(15000, (cx) => { if (window()?.visible !== false) cx.notify(); });
-    cx.timer.every(EVERY, (cx) => {
+    cx.timer.every(COUNT_EVERY, (cx) => {
       if (window()?.visible === false) return;
       const space = spaces().find((s) => s.active);
-      if (space) this.load(cx, space);
+      if (!space) return;
+      if (Date.now() - (this.loadedAt ?? 0) >= (this.pr?.checks === "pending" ? BUSY : CALM)) this.load(cx, space);
+      else this.count(cx, space);
     });
   }
 
   load(cx, space) {
     const at = where(space);
     this.key = at.key;
-    if (!space.branch) { this.pr = null; cx.notify(); return; }
+    this.loadedAt = Date.now();
+    if (!space.branch) { this.pr = null; this.ahead = null; cx.notify(); return; }
     cx.spawn(async (cx) => {
-      const r = await exec("gh", ["pr", "view", "--json", "number,url,state,isDraft,reviewDecision,statusCheckRollup"], { cwd: at.cwd, on: at.on })
-        .catch(() => null);
+      const [r, sync] = await Promise.all([
+        exec("gh", ["pr", "view", "--json", "number,url,state,isDraft,reviewDecision,statusCheckRollup"], { cwd: at.cwd, on: at.on }).catch(() => null),
+        readSync(at),
+      ]);
       if (this.key !== at.key) return;
+      this.ahead = sync;
       let pr = null;
       try { pr = r?.code === 0 ? JSON.parse(r.stdout) : null; } catch {}
       this.pr = Number.isInteger(pr?.number) ? { ...pr, checks: checks(pr.statusCheckRollup) } : null;
+      cx.notify();
+    });
+  }
+
+  // Between loads, only the ahead and behind counts, drawn again when they change.
+  count(cx, space) {
+    const at = where(space);
+    if (!space.branch || at.key !== this.key) return;
+    cx.spawn(async (cx) => {
+      const next = await readSync(at);
+      if (this.key !== at.key || JSON.stringify(next) === JSON.stringify(this.ahead)) return;
+      this.ahead = next;
       cx.notify();
     });
   }
@@ -205,7 +249,9 @@ export default class WorkspaceStatus extends View {
         .when(Boolean(program), (el) => el.child(div().id("agent-program").flex_none().tooltip(program.name)
           .child(BRAND[program.key] ? svg(BRAND[program.key][0]).size(13).text_color(BRAND[program.key][1]) : program.tint ? svg(program.icon).size(13).text_color(t.muted) : image(program.icon).w(13).h(13))))
         .child(label(space?.machine ? "server" : "monitor", space?.machine ?? "This computer")))
-      .when(Boolean(space?.branch), el => el.child(h_flex().gap(10).items_center().child(label("branch", space.branch)).when(Boolean(pr), (e) => e.child(pr))))
+      .when(Boolean(space?.branch), el => el.child(h_flex().gap(10).items_center().child(label("branch", space.branch))
+        .when(Boolean(this.ahead), (e) => e.child(syncItem(t, this.ahead)))
+        .when(Boolean(pr), (e) => e.child(pr))))
       .when(times.length > 0, (el) => el.child(h_flex().gap(12).items_center()
         .children(times.map(([name, value, tip]) => h_flex().id(`time-${name}`).gap(4).items_center().tooltip(tip)
           .child(div().text_color(t.dim).child(name)).child(div().child(value))))))

@@ -7,6 +7,7 @@ import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { agents, terminals, panes, focused, spaces, run, theme, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, window, layout, hc, notify, nextCommand, home, keys, machines, exec } from "herdr";
 import { SessionTracker } from "./sessions.js";
+import { CiTracker, CI } from "./ci.js";
 import { helperName } from "./model.js";
 import { OBSERVATIONS } from "./conversations.js";
 import { GENERAL, generalProject, PROJECT_LIST, PROJECT_PENDING, PROJECT_FAVICONS, PROJECT_DIRS, GRID, MENU, projectIconView, statusGlyph, statusSlot, gridRow, liveProjects, projectRank, tabProjects, projectIcon, PROJECT_ACTION, formatShortcut, TAB_REVEAL } from "./projects.js";
@@ -25,6 +26,19 @@ const PARK_ICON = "mods/agent-list/park.svg";
 
 // Opens an agent the person picked. The tab bar then keeps its tab in view even
 // when it is parked (agent-tabs, revealStep).
+// A failed run on the agent's pull request; a click opens its checks.
+function ciMark(t, address) {
+  const ci = (shared(CI) ?? {})[address];
+  if (ci?.checks !== "fail") return null;
+  return div().id(`ci-${address}`).flex_none().text_size(11).text_color(t.blocked).cursor_pointer()
+    .tooltip(`Checks failed on #${ci.number}`)
+    .on_click((_e, cx) => {
+      cx.stop_propagation();
+      if (String(ci.url).startsWith("https://github.com/")) exec("xdg-open", [`${ci.url}/checks`]).catch(() => {});
+    })
+    .child("✗");
+}
+
 function openPane(pane) {
   if (!pane) return;
   setShared(TAB_REVEAL, { pane, at: Date.now() });
@@ -342,6 +356,11 @@ export default class Agents extends View {
     this.sessions = new SessionTracker();
     cx.spawn(async (cx) => this.sessions.sync(cx));
     cx.timer.every(5000, (cx) => cx.spawn(async (cx) => this.sessions.sync(cx)));
+    // Pull request checks, for the red mark on a row whose run failed.
+    this.ci = new CiTracker();
+    const ci = (cx) => { if (window()?.visible !== false) cx.spawn(async (cx) => { if (await this.ci.sync().catch(() => false)) cx.notify(); }); };
+    ci(cx);
+    cx.timer.every(30000, ci);
     this.rawTitles = new Map();
     cx.timer.every(3000, (cx) => cx.spawn(async (cx) => this.readTitles(cx)));
     // Snoozes are checked on every draw; this draws often enough to wake them on time.
@@ -971,7 +990,7 @@ export default class Agents extends View {
         id: `ag-${a.address}`,
         icon: rowPic(a),
         name: div().min_w(0).max_w(200).truncate().text_color(woke ? t.accent : idle ? t.muted : t.foreground).child(name),
-        details: [machine && div().text_size(11).text_color(t.dim).child(machine), caret(a, subs)],
+        details: [machine && div().text_size(11).text_color(t.dim).child(machine), ciMark(t, a.address), caret(a, subs)],
         slot: this.status(t, { ...shown, unreported: a.unreported }),
       })
         .when(a.focused, (el) => el.bg(t.selected))

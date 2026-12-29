@@ -51,7 +51,7 @@ function projectRow(status = "working", count = 2) {
 function agentRows(extra = {}, renders = 1, prep = () => {}) {
   const store = { "projects.list": PROJECTS };
   const terms = extra.terms ?? [{ address: "t1", state: "live", labels: { project: ONE } }];
-  const evaluate = loadMods(["agent-list/projects.js", "agent-list/inbox.js", "agent-list/move.js", "agent-list/main.js"], {
+  const evaluate = loadMods(["agent-list/projects.js", "agent-list/inbox.js", "agent-list/move.js", "agent-list/ci.js", "agent-list/main.js"], {
     ...builders,
     ICON: "mods/agent-list/agents.svg",
     theme: () => t, props: () => ({}), layout: () => ({ id: "root", children: [{ id: "sidebar", size: { px: 268 } }] }),
