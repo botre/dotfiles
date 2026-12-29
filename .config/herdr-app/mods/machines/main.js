@@ -20,6 +20,16 @@ const POLL = 15000;
 // Each ready machine's CPU, memory and disk: { "": load, name: load }. The agents list's
 // Move to machine picker reads it too.
 const LOAD = "machines.load";
+// The load table's columns, with the icons of GNOME's system-monitor extension (CC0)
+// and Adwaita, as the top bar shows them.
+const LOAD_COLUMNS = [
+  { key: "disk", name: "Disk", icon: "mods/machines/disk.svg" },
+  { key: "cpu", name: "CPU", icon: "mods/machines/cpu.svg" },
+  { key: "mem", name: "RAM", icon: "mods/machines/memory.svg" },
+];
+// Room for "100%" at 11px, and the space between columns.
+const LOAD_WIDTH = 28;
+const LOAD_GAP = 6;
 const LOAD_EVERY = 30000;
 // The sidebar lists' icon and status slots (GRID.icon, GRID.status).
 const SLOT = 18;
@@ -89,15 +99,24 @@ export default class Machines extends View {
     } finally { this.measuring = false; }
   }
 
-  // "CPU 12%  RAM 41%", orange above HIGH, plus the disk once it's nearly full.
-  loadView(t, m, load) {
-    const num = (label, value) => h_flex().gap(3)
-      .child(div().text_color(t.dim).child(label))
-      .child(div().text_color(value >= HIGH ? t.working : t.muted).child(`${value}%`));
-    return h_flex().id(`load-${m.name ?? "here"}`).flex_none().gap(7).text_size(11).tooltip(loadTip(m.label, load))
-      .when(load.cpu !== undefined, (el) => el.child(num("CPU", load.cpu)))
-      .when(load.mem !== undefined, (el) => el.child(num("RAM", load.mem)))
-      .when(load.disk >= DISK_FULL, (el) => el.child(num("Disk", load.disk)));
+  // The load columns as a table: the heading shows each column's icon once, and a
+  // row only its numbers, right-aligned in fixed widths so they line up. Orange above
+  // HIGH. The disk column is there only while some machine's disk is nearly full.
+  loadColumns(loads) {
+    const all = Object.values(loads ?? {});
+    return LOAD_COLUMNS.filter((c) => c.key !== "disk" || all.some((l) => l.disk >= DISK_FULL));
+  }
+
+  loadHeading(t, cols) {
+    return h_flex().flex_none().gap(LOAD_GAP).items_center()
+      .children(cols.map((c) => h_flex().id(`load-head-${c.key}`).w(LOAD_WIDTH).justify_end().tooltip(c.name)
+        .child(svg(c.icon).size(12).text_color(t.dim))));
+  }
+
+  loadView(t, m, load, cols) {
+    return h_flex().id(`load-${m.name ?? "here"}`).flex_none().gap(LOAD_GAP).text_size(11).items_center().tooltip(loadTip(m.label, load))
+      .children(cols.map((c) => div().w(LOAD_WIDTH).text_right()
+        .text_color(load[c.key] >= HIGH ? t.working : t.muted).child(load[c.key] === undefined ? "" : `${load[c.key]}%`)));
   }
 
   // --- Actions, in the footer copy ------------------------------------------
@@ -253,12 +272,16 @@ export default class Machines extends View {
     const ready = div().size(6).rounded_full().bg(t.accent);
     // Machines first, a divider, then Settings at the bottom. The divider runs the sidebar's
     // full width, as the lines above the agents and this footer do; the rows keep an 8px inset.
+    const cols = this.loadColumns(loads);
+    // The heading's icons only over rows that show numbers.
+    const shownLoads = rows.some((m) => !STATUS_WORD[m.status] && loads[m.name ?? ""]);
     const group = () => v_flex().w_full().gap(FOOTER.gap).px(8).when(collapsed, (el) => el.px(0).items_center());
     return v_flex().size_full().bg(t.chrome).border_t(1).border_color(t.border).pt(FOOTER.padTop).pb(FOOTER.padBottom).gap(FOOTER.gap).text_size(13)
       .when(collapsed, (el) => el.items_center())
       .child(group()
-        .when(!collapsed, (el) => el.child(h_flex().h(FOOTER.heading).flex_none().items_end().px(8).pb(5)
-          .text_size(11).font_medium().text_color(t.dim).child("Machines")))
+        .when(!collapsed, (el) => el.child(h_flex().h(FOOTER.heading).flex_none().items_end().px(8).pb(5).gap(9)
+          .text_size(11).font_medium().text_color(t.dim).child(div().flex_1().child("Machines"))
+          .when(shownLoads, (el) => el.child(this.loadHeading(t, cols)).child(div().w(SLOT).flex_none()))))
         .children(rows.map((m) => {
           const word = STATUS_WORD[m.status];
           return row(`machine-${m.name ?? "here"}`, m.name === null ? "monitor" : "server", m.label, {
@@ -267,7 +290,7 @@ export default class Machines extends View {
             action: machineMenu(m).length ? () => this.openMenu(m) : null,
           })
             .when(!collapsed && Boolean(word), (el) => el.child(div().flex_none().text_size(11).text_color(t.dim).child(word)))
-            .when(!collapsed && !word && Boolean(loads[m.name ?? ""]), (el) => el.child(this.loadView(t, m, loads[m.name ?? ""])))
+            .when(!collapsed && !word && Boolean(loads[m.name ?? ""]), (el) => el.child(this.loadView(t, m, loads[m.name ?? ""], cols)))
             .child(collapsed ? dot(m.status).absolute().top(5).right(6) : h_flex().w(SLOT).flex_none().justify_center().child(dot(m.status)));
         }))
         .child(row("machine-add", "plus", "Add machine", { dim: true, action: () => run("mod.open", { name: "machine-add" }) })))

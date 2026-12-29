@@ -246,10 +246,10 @@ function menuItems(address, { finished = false, blocked = false } = {}) {
   const items = [];
   items.push({ kind: "rename", icon: chrome("square-pen"), label: "Rename…", hint: keyLabel("tab.rename") });
   items.push({ kind: "reference", icon: chrome("terminal"), label: "Reference" });
+  if (sessionOf(term.labels?.resume)) items.push({ kind: "fork", icon: chrome("git-branch"), label: "Fork" });
   // The tab menu's items come first, in its order; the agent's own follow.
   if (whereIs(address).pane) items.push({ kind: "project", icon: chrome("folder"), label: "Move to project…" });
   if (machineChoices(machines(), machineOf(address)).length) items.push({ kind: "machine", icon: chrome("server"), label: "Move to machine…" });
-  if (sessionOf(term.labels?.resume)) items.push({ kind: "fork", icon: chrome("git-branch"), label: "Fork" });
   // Parking keeps its old names inside (kind, label key), so parked agents stay parked.
   if (settled) items.push({ kind: "unsettle", icon: UNDO_ICON, label: "Bring back" });
   else if (finished) items.push({ kind: "settle", icon: PARK_ICON, label: "Park" });
@@ -273,11 +273,15 @@ function menuItems(address, { finished = false, blocked = false } = {}) {
 // The machine picker's entries ("" stands for this computer), each with its load
 // from the machines footer, so the busy one is plain to see.
 const machineItems = (address) => machineChoices(machines(), machineOf(address))
-  .map((m) => ({ kind: "machine", preset: m.name ?? "", icon: `mods/workspace-chrome/${m.name ? "server" : "monitor"}.svg`, label: m.label, hint: loadHint((shared("machines.load") ?? {})[m.name ?? ""]) }));
+  .map((m) => ({ kind: "machine", preset: m.name ?? "", icon: `mods/workspace-chrome/${m.name ? "server" : "monitor"}.svg`, label: m.label, load: (shared("machines.load") ?? {})[m.name ?? ""] }));
 
-// "CPU 12% · RAM 41%", as the machines footer writes it.
-function loadHint(load) {
-  return [load?.cpu !== undefined && `CPU ${load.cpu}%`, load?.mem !== undefined && `RAM ${load.mem}%`].filter(Boolean).join(" · ");
+// A machine's CPU and RAM, drawn as the machines footer draws them.
+const LOAD_ICONS = [["cpu", "mods/machines/cpu.svg"], ["mem", "mods/machines/memory.svg"]];
+function loadHint(t, load) {
+  return h_flex().flex_none().gap(8).items_center().text_size(11)
+    .children(LOAD_ICONS.filter(([k]) => load[k] !== undefined).map(([k, icon]) => h_flex().gap(4).items_center()
+      .child(svg(icon).size(12).flex_none().text_color(t.dim))
+      .child(div().w(26).text_right().text_color(load[k] >= 85 ? t.working : t.dim).child(`${load[k]}%`))));
 }
 
 // A divider is a 1px line with 4px above and below.
@@ -785,7 +789,8 @@ export default class Agents extends View {
           .on_click(() => act(it))
           .child(svg(it.icon).size(14).flex_none().text_color(t.muted))
           .child(div().flex_1().truncate().child(it.label))
-          .when(Boolean(it.hint), (el) => el.child(div().flex_none().text_size(11).text_color(t.dim).child(it.hint)))));
+          .when(Boolean(it.hint), (el) => el.child(div().flex_none().text_size(11).text_color(t.dim).child(it.hint)))
+          .when(Boolean(it.load), (el) => el.child(loadHint(t, it.load)))));
   }
 
   // Viewing a done agent makes it idle; that must not reset its status timer.

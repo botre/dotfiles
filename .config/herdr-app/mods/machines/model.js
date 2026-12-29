@@ -117,12 +117,6 @@ export const HIGH = 85;
 // The disk joins the row only when nearly full, so the machine's name keeps its room.
 export const DISK_FULL = 95;
 
-// "CPU 12% · RAM 41%", for the footer row and the Move to machine picker.
-export function loadHint(load) {
-  if (!load || load.cpu === undefined && load.mem === undefined) return "";
-  return [load.cpu !== undefined && `CPU ${load.cpu}%`, load.mem !== undefined && `RAM ${load.mem}%`].filter(Boolean).join(" · ");
-}
-
 // The row's tooltip: every number, then the busiest process.
 export function loadTip(label, load) {
   const parts = [load.cpu !== undefined && `CPU ${load.cpu}%`, load.mem !== undefined && `RAM ${load.mem}%`, load.disk !== undefined && `Disk ${load.disk}%`].filter(Boolean);

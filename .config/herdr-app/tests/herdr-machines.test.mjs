@@ -99,10 +99,8 @@ describe("machines: load", () => {
     assert.deepEqual(m.parseLoad(""), {});
   });
 
-  it("writes the short hint and the full tooltip", async () => {
+  it("writes the full tooltip", async () => {
     const m = await import("../mods/machines/model.js");
-    assert.equal(m.loadHint({ cpu: 12, mem: 41, disk: 90 }), "CPU 12% · RAM 41%");
-    assert.equal(m.loadHint({}), "");
     assert.equal(m.loadTip("mac", { cpu: 12, mem: 41, disk: 90, top: { name: "node", cpu: 45.6 } }), "mac: CPU 12% · RAM 41% · Disk 90% · Busiest: node (46% CPU)");
   });
 
