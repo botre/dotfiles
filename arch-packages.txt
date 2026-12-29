@@ -69,6 +69,7 @@ ripgrep
 rpi-imager
 slack-desktop
 socat
+solidcraft-bin
 sops
 spotify
 starship
