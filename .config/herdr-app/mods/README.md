@@ -125,10 +125,6 @@ shows whether each machine is ready, needs a login, is connecting or is out of
 reach. A click on another machine opens its menu: Log in (in a terminal here, since it
 asks for a password or code), Update herdr-core, Rename and Forget.
 The footer resizes its layout block to fit its rows.
-Every 30 seconds, while the window is visible, a ready machine's row shows its CPU and
-RAM use, with the icons of GNOME's system monitor. A number above 85% turns orange,
-and the disk joins the row once it is 95% full. Hover for every number and the
-busiest process. The Move to machine picker shows the same numbers.
 
 ## Releases
 
