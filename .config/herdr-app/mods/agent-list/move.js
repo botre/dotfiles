@@ -411,3 +411,38 @@ export async function moveAgent(io, address, to) {
     return { ok: false, why, pushed, ...report };
   }
 }
+
+// --- Fork ------------------------------------------------------------------
+
+// What to type to start a copy of the conversation as a new session: Claude Code's
+// --fork-session, Codex's fork. The original keeps its own session.
+export function forkCommand(rec, cwd) {
+  const flags = resumeFlags(rec.flags ?? []);
+  const words = rec.agent === "claude"
+    ? ["claude", ...flags, "--resume", rec.session, "--fork-session"].map(quote).join(" ")
+    : ['"$HOME/scripts/herdr-codex"', "fork", ...flags.map(quote), rec.session].join(" ");
+  return `cd ${quote(cwd)} && ${words}`;
+}
+
+// Forks an agent's conversation into a new tab beside it: same machine, space,
+// folder and project, named after it with "(fork)" until the fork names itself.
+// It reads the saved conversation, so a working agent can be forked too.
+// io: { hc, notify, run, panes, spaces, terminals, hex? }. Resolves with the new address or null.
+export async function forkAgent(io, address, name) {
+  const term = io.terminals().find((t) => t.address === address);
+  const rec = sessionOf(term?.labels?.resume);
+  const fail = (body) => { io.notify({ title: "Couldn't fork the agent", body, level: "error" }); return null; };
+  if (!rec) return fail("It has no saved session yet. Try again once it has answered once.");
+  const on = machineOf(address);
+  const pane = io.panes().find((p) => p.terminal === address);
+  const space = pane && io.spaces().find((s) => s.tabs.some((t) => t.id === pane.tab));
+  const hex = io.hex ?? randomHex;
+  const args = startArgs({ to: on, cwd: rec.cwd, space: space ? localId(space.id) : `sp${hex()}`, tab: `tb${hex()}`, project: term?.labels?.project ?? "" });
+  if (name) args.push("--label", `session.title=${name} (fork)`);
+  const started = await io.hc(args).catch((e) => ({ code: 1, stderr: String(e) }));
+  const fresh = started.code === 0 ? startedAddress(started.stdout, on) : null;
+  if (!fresh) return fail((started.stderr ?? "").trim() || "Couldn't open a tab.");
+  const sent = await io.hc(["send", fresh, forkCommand(rec, rec.cwd)]).catch((e) => ({ code: 1, stderr: String(e) }));
+  if (sent.code !== 0) return fail((sent.stderr ?? "").trim() || "Couldn't start the fork.");
+  return fresh;
+}

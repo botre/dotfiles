@@ -11,7 +11,7 @@ import { CiTracker, CI } from "./ci.js";
 import { helperName } from "./model.js";
 import { OBSERVATIONS } from "./conversations.js";
 import { GENERAL, generalProject, PROJECT_LIST, PROJECT_PENDING, PROJECT_FAVICONS, PROJECT_DIRS, GRID, MENU, projectIconView, statusGlyph, statusSlot, gridRow, liveProjects, projectRank, tabProjects, projectIcon, PROJECT_ACTION, formatShortcut, TAB_REVEAL } from "./projects.js";
-import { machineChoices, machineOf, moveAgent } from "./move.js";
+import { machineChoices, machineOf, moveAgent, forkAgent, sessionOf } from "./move.js";
 import { SETTLED, SNOOZED, PENDING, ACTION, parseSettled, parseSnoozed, labelOf, withPending, presets, wakeLabel, reference } from "./inbox.js";
 
 // Claude Code and Codex as clean one-colour marks: the shipped icons are a pixel
@@ -249,6 +249,7 @@ function menuItems(address, { finished = false, blocked = false } = {}) {
   // The tab menu's items come first, in its order; the agent's own follow.
   if (whereIs(address).pane) items.push({ kind: "project", icon: chrome("folder"), label: "Move to project…" });
   if (machineChoices(machines(), machineOf(address)).length) items.push({ kind: "machine", icon: chrome("server"), label: "Move to machine…" });
+  if (sessionOf(term.labels?.resume)) items.push({ kind: "fork", icon: chrome("git-branch"), label: "Fork" });
   // Parking keeps its old names inside (kind, label key), so parked agents stay parked.
   if (settled) items.push({ kind: "unsettle", icon: UNDO_ICON, label: "Bring back" });
   else if (finished) items.push({ kind: "settle", icon: PARK_ICON, label: "Park" });
@@ -504,6 +505,7 @@ export default class Agents extends View {
     if (kind === "menu") return this.openMenu({ address });
     if (kind === "move") return this.move(address, act.preset, cx);
     // A move can take minutes, so other commands don't wait for it.
+    if (kind === "fork") return void this.fork(address, cx);
     if (kind === "machine") return void (act.preset == null ? this.pickMachine(address) : this.moveToMachine(address, act.preset || null, cx));
     // Without a name, Herdr asks for one, as the tab's own Rename does.
     if (kind === "rename") { const tab = whereIs(address).pane?.tab; if (tab) run("tab.rename", { id: tab }); }
@@ -551,6 +553,18 @@ export default class Agents extends View {
       await moveAgent({ exec, hc, notify, run, agents, terminals, panes, spaces, dirs: shared(PROJECT_DIRS) ?? {}, sleep: (ms) => cx.sleep(ms) }, address, to);
     } catch (e) { notify({ title: "Couldn't move the agent", body: String(e), level: "error" }); }
     finally { this.moving = false; }
+  }
+
+  // A copy of the conversation in a new tab beside it, brought into view once it opens.
+  async fork(address, cx) {
+    // The tab's name, which tab-titles keeps to the agent's title.
+    const name = whereIs(address).tab?.name ?? "";
+    const fresh = await forkAgent({ hc, notify, run, panes, spaces, terminals }, address, name);
+    for (let i = 0; fresh && i < 20; i++) {
+      const pane = panes().find((p) => p.terminal === fresh || p.terminal === fresh.split("/").pop());
+      if (pane) return openPane(pane.pane);
+      await cx.sleep(250);
+    }
   }
 
   // Writes labels on an agent's terminal, shown at once as pending.
