@@ -81,7 +81,7 @@ describe("agent-list: titles and saved values", () => {
     const evaluate = loadMod("agent-list", {
       props: () => ({}),
       panes: () => [],
-      SessionTracker: class { sync() {} },
+      SessionTracker: class { sync() {} }, CiTracker: class { async sync() { return false; } }, CI: "agents.ci",
       localStorage: memoryStorage({ changed: "{oops", woke: '{"t1":true}' }),
     });
     const view = evaluate("new Agents()");

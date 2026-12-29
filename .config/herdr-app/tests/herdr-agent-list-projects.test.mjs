@@ -13,7 +13,7 @@ const PROJECTS = [
 const CLAUDE = { key: "claude", name: "Claude Code", icon: "icons/claude.svg", tint: false, agent: true };
 
 describe("agent-list: project icons", () => {
-  const evaluate = loadMods(["agent-list/projects.js", "agent-list/inbox.js", "agent-list/move.js", "agent-list/main.js"], {
+  const evaluate = loadMods(["agent-list/projects.js", "agent-list/inbox.js", "agent-list/move.js", "agent-list/ci.js", "agent-list/main.js"], {
     machines: () => [],
     ...builders,
   });
@@ -52,7 +52,7 @@ describe("agent-list: project icons", () => {
 describe("agent-list: move to project", () => {
   const setup = () => {
     const overlays = [], closed = [], store = { "projects.list": PROJECTS };
-    const evaluate = loadMods(["agent-list/projects.js", "agent-list/inbox.js", "agent-list/move.js", "agent-list/main.js"], {
+    const evaluate = loadMods(["agent-list/projects.js", "agent-list/inbox.js", "agent-list/move.js", "agent-list/ci.js", "agent-list/main.js"], {
     machines: () => [],
       ...builders,
       terminals: () => [{ address: "t1", labels: {} }],

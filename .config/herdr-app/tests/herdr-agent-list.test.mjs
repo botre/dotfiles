@@ -18,7 +18,7 @@ describe("agent-list", () => {
         props: () => ({}),
         panes: () => [{ pane: "p1", tab: "tb1", mod: "agent-list" }, { pane: "p2", tab: "tb2", terminal: "t1" }],
         run: (command, args) => commands.push({ command, args }),
-        SessionTracker: class { sync() {} },
+        SessionTracker: class { sync() {} }, CiTracker: class { async sync() { return false; } }, CI: "agents.ci",
         localStorage: { getItem: () => null, setItem() {} },
       });
       evaluate("new Agents()").init({}, { spawn() {}, timer: { every() {} } });
@@ -27,7 +27,7 @@ describe("agent-list", () => {
   });
 
   describe("unreported agents", () => {
-    const evaluate = loadMods(["agent-list/inbox.js", "agent-list/main.js"]);
+    const evaluate = loadMods(["agent-list/inbox.js", "agent-list/ci.js", "agent-list/main.js"]);
     it("lists a Claude or Codex pane that reports no status, with its status read from the title", () => {
       const listed = [{ address: "t1" }];
       const all = [
@@ -99,7 +99,7 @@ describe("agent-list", () => {
     const sidebar = (terms, extra = {}) => {
       const writes = [], notes = [], store = {};
       let pending = {};
-      const evaluate = loadMods(["agent-list/inbox.js", "agent-list/main.js"], {
+      const evaluate = loadMods(["agent-list/inbox.js", "agent-list/ci.js", "agent-list/main.js"], {
         hc: async (args) => { writes.push(args); return { code: 0, stderr: "" }; },
         notify: (n) => notes.push(n),
         shared: (key) => (key === "agent-list.pending" ? pending : undefined),
@@ -220,7 +220,7 @@ describe("agent-list", () => {
   });
 
   describe("sub-agents", () => {
-    const evaluate = loadMods(["agent-list/main.js"]);
+    const evaluate = loadMods(["agent-list/ci.js", "agent-list/main.js"]);
 
     it("hands a parent its live sub-agents' statuses at any depth, an error as blocked and done as idle", () => {
       const all = [
@@ -235,7 +235,7 @@ describe("agent-list", () => {
     });
 
     it("shows every status in the same 18px slot, a waiting agent as a slower working spinner", () => {
-      const evaluate = loadMods(["agent-list/projects.js", "agent-list/main.js"], builders);
+      const evaluate = loadMods(["agent-list/projects.js", "agent-list/ci.js", "agent-list/main.js"], builders);
       const t = { dim: "#999", working: "#0a0" };
       const render = (a) => JSON.stringify(evaluate("Agents.prototype.status.call(Agents.prototype, t, a)", { t, a }).calls);
       const waiting = render({ address: "t1", status: "idle", waiting: 2 });
@@ -279,7 +279,7 @@ describe("agent-list", () => {
         panes: [{ pane: "p1", terminal: "t1", tab: "tb1" }],
       };
       const commands = [], notes = [], store = {};
-      const evaluate = loadMods(["agent-list/projects.js", "agent-list/inbox.js", "agent-list/move.js", "agent-list/main.js"], {
+      const evaluate = loadMods(["agent-list/projects.js", "agent-list/inbox.js", "agent-list/move.js", "agent-list/ci.js", "agent-list/main.js"], {
         spaces: () => state.spaces, panes: () => state.panes, terminals: () => [{ address: "t1", labels: {} }],
         keys: () => [], machines: () => [{ name: null, layout: "ready" }], shared: (key) => store[key], setShared: (key, value) => { store[key] = value; },
         run: (command, args) => commands.push([command, args]), notify: (n) => notes.push(n),
@@ -381,7 +381,7 @@ describe("agent-list", () => {
   });
 
   describe("projects", () => {
-    const evaluate = loadMods(["agent-list/projects.js", "agent-list/inbox.js", "agent-list/main.js"]);
+    const evaluate = loadMods(["agent-list/projects.js", "agent-list/inbox.js", "agent-list/ci.js", "agent-list/main.js"]);
     it("groups agents by their tab's project, Scratch first, then by name", () => {
       const spaces = [
         { id: "sp1", tabs: [{ id: "a" }, { id: "b" }] },
