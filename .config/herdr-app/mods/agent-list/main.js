@@ -269,9 +269,15 @@ function menuItems(address, { finished = false, blocked = false } = {}) {
   return items;
 }
 
-// The machine picker's entries ("" stands for this computer).
+// The machine picker's entries ("" stands for this computer), each with its load
+// from the machines footer, so the busy one is plain to see.
 const machineItems = (address) => machineChoices(machines(), machineOf(address))
-  .map((m) => ({ kind: "machine", preset: m.name ?? "", icon: `mods/workspace-chrome/${m.name ? "server" : "monitor"}.svg`, label: m.label }));
+  .map((m) => ({ kind: "machine", preset: m.name ?? "", icon: `mods/workspace-chrome/${m.name ? "server" : "monitor"}.svg`, label: m.label, hint: loadHint((shared("machines.load") ?? {})[m.name ?? ""]) }));
+
+// "CPU 12% · RAM 41%", as the machines footer writes it.
+function loadHint(load) {
+  return [load?.cpu !== undefined && `CPU ${load.cpu}%`, load?.mem !== undefined && `RAM ${load.mem}%`].filter(Boolean).join(" · ");
+}
 
 // A divider is a 1px line with 4px above and below.
 const DIVIDER = 9;
