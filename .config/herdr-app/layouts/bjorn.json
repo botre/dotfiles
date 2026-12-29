@@ -462,6 +462,16 @@
               }
             },
             {
+              "id": "releases",
+              "type": "block",
+              "content": {
+                "mod": "releases"
+              },
+              "size": {
+                "px": 0
+              }
+            },
+            {
               "id": "tab-titles",
               "type": "block",
               "content": {
