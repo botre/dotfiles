@@ -72,7 +72,6 @@ export function projectMenuItems(proj, place, agents, terminalKey = "") {
     { divider: true },
     { id: "show", label: proj.shown ? "Hide from list" : "Show in list", icon: `mods/workspace-chrome/${proj.shown ? "pin-off" : "pin"}.svg`, shown: !proj.shown, enabled: true },
     { id: "edit", label: "Edit…", icon: "mods/workspace-chrome/square-pen.svg", enabled: true },
-    { id: "automations", label: "Automations…", icon: "mods/workspace-chrome/clock.svg", enabled: true },
     { divider: true },
     { id: "delete", label: "Delete", icon: "mods/workspace-chrome/x.svg", enabled: true },
   ];
@@ -641,7 +640,6 @@ export default class Projects extends View {
       else run(...startCommand(it, place, spaces()));
     } else if (it.id === "show") act({ kind: "show", shown: it.shown });
     else if (it.id === "edit") openOverlay({ mod: "projects", kind: "dialog", width: 480, height: 330, props: { dialog: "edit", project: p.project } });
-    else if (it.id === "automations") openOverlay({ mod: "automations", kind: "dialog", width: 560, height: 460, props: { project: p.project } });
     else if (it.id === "delete") act({ kind: "delete" });
   }
 

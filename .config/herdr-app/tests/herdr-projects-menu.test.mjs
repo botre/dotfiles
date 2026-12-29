@@ -33,7 +33,7 @@ describe("projects: project menu", () => {
     const { items } = plain(evaluate("view.menuModel(p)", { view, p: { project: ID, agents: [claude, codex, cursor, copilot, amp] } }));
     const names = items.map((it) => it.divider ? "line" : it.heading ?? it.label);
     assert.deepEqual(names, ["New terminal", "Start an agent", "Claude Code", "Codex", "Cursor", "Copilot", "line",
-      "New worktree…", "Open worktree…", "line", "Show in list", "Edit…", "Automations…", "line", "Delete"]);
+      "New worktree…", "Open worktree…", "line", "Show in list", "Edit…", "line", "Delete"]);
     assert.deepEqual(items.filter((it) => it.kind === "agent").map((it) => [it.hint, it.enabled]),
       [["1", true], ["2", true], ["Not installed", false], ["Not installed", false]]);
     assert.equal(items[0].hint, "Ctrl ⇧ T");
@@ -83,14 +83,6 @@ describe("projects: project menu", () => {
     assert.deepEqual(plain(overlays[0]), { mod: "worktree-org", kind: "dialog", width: 560, height: 480, props: { folder: "/home/me/repo", machine: null, action: "open" } });
   });
 
-  it("opens the project's automations", () => {
-    const { evaluate, view, overlays } = setup();
-    const p = { project: ID, agents: [], overlay: "m1" };
-    const { items, place } = evaluate("view.menuModel(p)", { view, p });
-    evaluate("view.chooseMenu(items.find((it) => it.id === 'automations'), p, place)", { view, p, items, place });
-    assert.deepEqual(plain(overlays[0]), { mod: "automations", kind: "dialog", width: 560, height: 460, props: { project: ID } });
-  });
-
   it("sizes the popup for its rows, asking for the agents only when none are cached", async () => {
     const asked = [];
     const { evaluate, view, overlays, store } = setup({ cached: {}, asked });
@@ -100,10 +92,10 @@ describe("projects: project menu", () => {
     const o = plain(overlays[0]);
     assert.deepEqual(o.props, { menu: true, project: ID, agents: [claude] });
     assert.equal(o.width, 250);
-    // 5 + [terminal 31, heading 26, Claude 31, line 9, two worktrees 62, line 9, show, edit and automations 93, line 9, delete 31]
-    // + 11 gaps of 2 + 5, and the popup's 1px border on each side.
-    // Plus 1px to spare for every three of its 12 items, for rounding at a fractional zoom.
-    assert.equal(o.height, 5 + 31 + 26 + 31 + 9 + 62 + 9 + 93 + 9 + 31 + 11 * 2 + 5 + 2 + 4);
+    // 5 + [terminal 31, heading 26, Claude 31, line 9, two worktrees 62, line 9, show and edit 62, line 9, delete 31] + 10 gaps of 2 + 5,
+    // and the popup's 1px border on each side.
+    // Plus 1px to spare for every three of its 11 items, for rounding at a fractional zoom.
+    assert.equal(o.height, 5 + 31 + 26 + 31 + 9 + 62 + 9 + 62 + 9 + 31 + 10 * 2 + 5 + 2 + 4);
     await evaluate("view.menu(proj)", { view, proj: PROJECT });
     assert.equal(asked.length, 1, "the second menu uses the cached list");
   });

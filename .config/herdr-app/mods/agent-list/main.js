@@ -246,10 +246,10 @@ function menuItems(address, { finished = false, blocked = false } = {}) {
   const items = [];
   items.push({ kind: "rename", icon: chrome("square-pen"), label: "Rename…", hint: keyLabel("tab.rename") });
   items.push({ kind: "reference", icon: chrome("terminal"), label: "Reference" });
+  if (sessionOf(term.labels?.resume)) items.push({ kind: "fork", icon: chrome("git-branch"), label: "Fork" });
   // The tab menu's items come first, in its order; the agent's own follow.
   if (whereIs(address).pane) items.push({ kind: "project", icon: chrome("folder"), label: "Move to project…" });
   if (machineChoices(machines(), machineOf(address)).length) items.push({ kind: "machine", icon: chrome("server"), label: "Move to machine…" });
-  if (sessionOf(term.labels?.resume)) items.push({ kind: "fork", icon: chrome("git-branch"), label: "Fork" });
   // Parking keeps its old names inside (kind, label key), so parked agents stay parked.
   if (settled) items.push({ kind: "unsettle", icon: UNDO_ICON, label: "Bring back" });
   else if (finished) items.push({ kind: "settle", icon: PARK_ICON, label: "Park" });
@@ -270,15 +270,9 @@ function menuItems(address, { finished = false, blocked = false } = {}) {
   return items;
 }
 
-// The machine picker's entries ("" stands for this computer), each with its load
-// from the machines footer, so the busy one is plain to see.
+// The machine picker's entries ("" stands for this computer).
 const machineItems = (address) => machineChoices(machines(), machineOf(address))
-  .map((m) => ({ kind: "machine", preset: m.name ?? "", icon: `mods/workspace-chrome/${m.name ? "server" : "monitor"}.svg`, label: m.label, hint: loadHint((shared("machines.load") ?? {})[m.name ?? ""]) }));
-
-// "CPU 12% · RAM 41%", as the machines footer writes it.
-function loadHint(load) {
-  return [load?.cpu !== undefined && `CPU ${load.cpu}%`, load?.mem !== undefined && `RAM ${load.mem}%`].filter(Boolean).join(" · ");
-}
+  .map((m) => ({ kind: "machine", preset: m.name ?? "", icon: `mods/workspace-chrome/${m.name ? "server" : "monitor"}.svg`, label: m.label }));
 
 // A divider is a 1px line with 4px above and below.
 const DIVIDER = 9;

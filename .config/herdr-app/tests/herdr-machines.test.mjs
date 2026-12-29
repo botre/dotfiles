@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { spawnSync } from "node:child_process";
 import { builders, loadMods, namedTheme, plain } from "./mod-source.mjs";
 
 const evaluate = loadMods(["machines/model.js"]);
@@ -88,30 +87,5 @@ describe("machines: footer", () => {
       assert.equal(height(footer(count)), evaluate("footerHeight(count)", { count }));
       assert.equal(height(footer(count, 120)), evaluate("footerHeight(count, true)", { count }));
     }
-  });
-});
-
-describe("machines: load", () => {
-  it("reads the script's lines, capped at 100, and the busiest process with spaces in its name", async () => {
-    const m = await import("../mods/machines/model.js");
-    assert.deepEqual(m.parseLoad("cpu=18\nmem=28\ntop=Isolated Web Co\t151\ndisk=91\n"), { cpu: 18, mem: 28, top: { name: "Isolated Web Co", cpu: 151 }, disk: 91 });
-    assert.deepEqual(m.parseLoad("cpu=140\nmem=x\njunk\n"), { cpu: 100 });
-    assert.deepEqual(m.parseLoad(""), {});
-  });
-
-  it("writes the short hint and the full tooltip", async () => {
-    const m = await import("../mods/machines/model.js");
-    assert.equal(m.loadHint({ cpu: 12, mem: 41, disk: 90 }), "CPU 12% · RAM 41%");
-    assert.equal(m.loadHint({}), "");
-    assert.equal(m.loadTip("mac", { cpu: 12, mem: 41, disk: 90, top: { name: "node", cpu: 45.6 } }), "mac: CPU 12% · RAM 41% · Disk 90% · Busiest: node (46% CPU)");
-  });
-
-  it("runs on this computer's shell and prints every key", () => {
-    return import("../mods/machines/model.js").then((m) => {
-      const r = spawnSync("sh", ["-c", m.LOAD_SCRIPT], { encoding: "utf8" });
-      const load = m.parseLoad(r.stdout);
-      for (const key of ["cpu", "mem", "disk"]) assert.ok(Number.isInteger(load[key]), `${key} in ${r.stdout}`);
-      assert.ok(load.top?.name);
-    });
   });
 });

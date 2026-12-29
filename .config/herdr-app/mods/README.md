@@ -132,32 +132,7 @@ The AUR build has Herdr's own updater turned off, so `releases` watches GitHub i
 Once an hour, while the window is visible, it reads the tags of `herdr-app` and
 `herdr-core` and compares them with the running app and `hc --version`. With nothing
 new, its block at the right end of the status bar takes no room. A newer tag shows a
-chip such as "Herdr 0.1.22 ↑". Its card lists the release's headlines from the
-changelog (items for other platforms left out) and the forks whose upstream folder
-changed since their `cloned_from` version. It finds them by comparing the folder hashes of
-`defaults/mods` and `defaults/layouts` at both tags.
-
-Port to our mods starts Claude Code in `~/Development/botre/dotfiles`, in Scratch,
-with a prompt that names both versions and the lagging forks. It follows the steps
-above and opens a PR without merging it. Dismiss hides the chip until a newer tag.
-Notes and hashes are cached per tag, so a check after the first costs two requests.
-`releases.refresh` checks at once.
-
-## Automations
-
-An automation starts Claude Code on a prompt, on a cron schedule, in one project.
-Open them from a project's right-click menu (Automations…), or all of them with
-`herdr-app do mod.open --name automations`. `~/scripts/herdr-automations` owns the
-list in `~/.local/state/herdr/automations.json`, and the `herdr-automations.timer`
-user unit runs it every minute, so runs happen with the window closed too.
-
-Each run fetches origin and adds a worktree on a new `auto/<name>-<time>` branch from
-the default branch. It opens a kept tab there in the project, with the automation's
-name as its title. The prompt asks the agent to open a pull request for any change and
-never merge it. When there is nothing to do, the agent labels its terminal
-`automation.result=nothing`, and the next tick closes the tab and removes the worktree
-and branch. Runs happen on this computer only, in the project's folder from
-`project-dirs.json`. Pause all stops every run without losing the list.
+chip such as "Herdr 0.1.22 ↑", and a click opens that tag's page on GitHub.
 
 ## Sessions
 

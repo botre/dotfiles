@@ -68,13 +68,3 @@ describe("status: the agent's program", () => {
     assert.equal(evaluate("focusedAgentProgram(f, panes, [])", { f: { agent: "t3", terminal: "t9" }, panes })?.name, "Claude Code");
   });
 });
-
-describe("status: ahead and behind", () => {
-  const evaluate = loadMods(["status/main.js"]);
-
-  it("reads git's behind and ahead counts, and shows nothing for a synced branch", () => {
-    assert.deepEqual({ ...evaluate('aheadBehind("1\\t3\\n")') }, { ahead: 3, behind: 1 });
-    assert.equal(evaluate('aheadBehind("0\\t0\\n")'), null);
-    assert.equal(evaluate('aheadBehind("")'), null);
-  });
-});

@@ -8,8 +8,7 @@ function harness() {
   const evaluate = loadMods(["status/main.js"], {
     focused: () => null,
     panes: () => [],
-    // `gh` waits for the test's reply; the ahead and behind count answers at once.
-    exec: (cmd) => cmd === "git" ? Promise.resolve({ code: 0, stdout: "1\t2\n" }) : new Promise((resolve, reject) => requests.push({ resolve, reject })),
+    exec: () => new Promise((resolve, reject) => requests.push({ resolve, reject })),
   });
   const status = evaluate("Object.create(WorkspaceStatus.prototype)");
   const cx = { notify() {}, spawn: (task) => tasks.push(task(cx)) };
@@ -29,7 +28,6 @@ describe("status: pull request loading", () => {
     await h.tasks[0];
     assert.equal(h.status.pr.number, 2);
     assert.equal(h.status.pr.checks, "pending");
-    assert.deepEqual({ ...h.status.ahead }, { ahead: 2, behind: 1 });
   });
 
   it("clears the previous pull request when GitHub is unavailable", async () => {
