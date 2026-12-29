@@ -21,8 +21,10 @@ echo "Configuring earlyoom..."
 # Matched against the 15-character process name. systemd splits the arguments
 # at whitespace without unquoting, so the pattern holds no spaces or quotes.
 # falcon-sensor-b and falcond are the CrowdStrike agent.
+# The limit is a share of the memory left for programs, not of all RAM. At 2% the
+# laptop froze on 2026-12-29 with 8% still available, before earlyoom acted.
 avoid='^(systemd|gnome-shell|Xwayland|gdm|ghostty|herdr-core|sshd|falcon-sensor-b|falcond|clamd|memory-warning)$'
-echo "EARLYOOM_ARGS=\"-m 2 -s 10 -r 3600 --avoid $avoid\"" |
+echo "EARLYOOM_ARGS=\"-m 10 -s 10 -r 3600 --avoid $avoid\"" |
     sudo tee /etc/default/earlyoom > /dev/null
 sudo systemctl enable earlyoom.service
 sudo systemctl restart earlyoom.service
