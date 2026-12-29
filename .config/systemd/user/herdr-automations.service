@@ -1,0 +1,7 @@
+[Unit]
+Description=Start the Herdr automations that are due
+
+[Service]
+Type=oneshot
+ExecStart=%h/scripts/herdr-automations tick
+TimeoutStartSec=5min
