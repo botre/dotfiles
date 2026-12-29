@@ -331,3 +331,43 @@ describe("agent-list: move to machine executor", () => {
     assert.deepEqual(calls.run, []);
   });
 });
+
+describe("agent-list: fork", () => {
+  const rec = (agent, flags = []) => JSON.stringify({ agent, session: "0f8fad5b-d9cb-469f-a165-70867728950e", cwd: "/home/b/repo", flags });
+
+  it("forks Claude Code with --fork-session and Codex with fork, keeping plain flags", () => {
+    assert.equal(move.forkCommand(move.sessionOf(rec("claude", ["--model", "opus"])), "/home/b/repo"),
+      "cd '/home/b/repo' && claude --model opus --resume 0f8fad5b-d9cb-469f-a165-70867728950e --fork-session");
+    assert.equal(move.forkCommand(move.sessionOf(rec("codex", ["--no-daemon", "-m", "gpt"])), "/home/b/repo"),
+      "cd '/home/b/repo' && \"$HOME/scripts/herdr-codex\" fork -m gpt 0f8fad5b-d9cb-469f-a165-70867728950e");
+  });
+
+  const io = (labels, calls) => ({
+    terminals: () => [{ address: "mac/t1", labels }],
+    panes: () => [{ terminal: "mac/t1", tab: "tb1" }],
+    spaces: () => [{ id: "mac/sp9", tabs: [{ id: "tb1" }] }],
+    hex: () => "ab",
+    notify: (n) => calls.push(["notify", n.title]),
+    hc: async (args) => { calls.push(args); return args[0] === "run" ? { code: 0, stdout: '{"address":"t7"}' } : { code: 0 }; },
+  });
+
+  it("opens a kept shell in the same space and project on the agent's machine, then starts the fork there", async () => {
+    const calls = [];
+    const fresh = await move.forkAgent(io({ resume: rec("claude"), project: "github.com/o/r" }, calls), "mac/t1", "Fix login");
+    assert.equal(fresh, "mac/t7");
+    const [runArgs, send] = calls;
+    assert.deepEqual(runArgs.slice(0, 7), ["run", "--bg", "--json", "--keep", "--no-parent", "--on", "mac"]);
+    assert.ok(runArgs.includes("herdr.space=sp9"));
+    assert.ok(runArgs.includes("project=github.com/o/r"));
+    assert.ok(runArgs.includes("session.title=Fix login (fork)"));
+    assert.equal(send[0], "send");
+    assert.equal(send[1], "mac/t7");
+    assert.match(send[2], /--fork-session$/);
+  });
+
+  it("explains instead of forking an agent without a saved session", async () => {
+    const calls = [];
+    assert.equal(await move.forkAgent(io({}, calls), "mac/t1", "x"), null);
+    assert.deepEqual(calls, [["notify", "Couldn't fork the agent"]]);
+  });
+});
