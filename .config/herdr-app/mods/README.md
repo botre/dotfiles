@@ -143,6 +143,22 @@ above and opens a PR without merging it. Dismiss hides the chip until a newer ta
 Notes and hashes are cached per tag, so a check after the first costs two requests.
 `releases.refresh` checks at once.
 
+## Automations
+
+An automation starts Claude Code on a prompt, on a cron schedule, in one project.
+Open them from a project's right-click menu (Automations…), or all of them with
+`herdr-app do mod.open --name automations`. `~/scripts/herdr-automations` owns the
+list in `~/.local/state/herdr/automations.json`, and the `herdr-automations.timer`
+user unit runs it every minute, so runs happen with the window closed too.
+
+Each run fetches origin and adds a worktree on a new `auto/<name>-<time>` branch from
+the default branch. It opens a kept tab there in the project, with the automation's
+name as its title. The prompt asks the agent to open a pull request for any change and
+never merge it. When there is nothing to do, the agent labels its terminal
+`automation.result=nothing`, and the next tick closes the tab and removes the worktree
+and branch. Runs happen on this computer only, in the project's folder from
+`project-dirs.json`. Pause all stops every run without losing the list.
+
 ## Sessions
 
 The bottom bar shows the agent in view's times: Active (since its last

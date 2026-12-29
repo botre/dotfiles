@@ -149,6 +149,9 @@ mkdir -p "$CHROME_TMPDIR"
 # Applies ~/.config/user-tmpfiles.d daily.
 if command -v systemctl &> /dev/null; then
     systemctl --user enable --now systemd-tmpfiles-clean.timer
+    # Starts the scheduled prompts in ~/.local/state/herdr/automations.json.
+    systemctl --user daemon-reload
+    systemctl --user enable --now herdr-automations.timer
 fi
 
 # local_server <name> -- <command> [args...]
