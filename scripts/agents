@@ -231,6 +231,16 @@ local_server chrome-devtools -- mise exec -- chrome-devtools-mcp --isolated
 # chrome://inspect/#remote-debugging.
 local_server chrome-live -- mise exec -- chrome-devtools-mcp --autoConnect
 
+# Drives the open SolidCraft window when "Let AI agents connect" is on under
+# Preferences > Assistant > Agents through MCP, and a windowless session
+# otherwise. Agents can only save in folders they are given, and one that does
+# not exist is ignored, so create it first.
+if command -v solidcraft-cli &> /dev/null; then
+    SOLIDCRAFT_DIR="$HOME/Documents/SolidCraft"
+    mkdir -p "$SOLIDCRAFT_DIR"
+    local_server solidcraft -- solidcraft-cli mcp --allow-path "$SOLIDCRAFT_DIR"
+fi
+
 # Figma's remote server only accepts clients listed in its MCP catalog and
 # rejects the rest with a 403 at client registration. Claude Code and Codex are
 # listed and OpenCode is not, so check the catalog before adding an agent here.
