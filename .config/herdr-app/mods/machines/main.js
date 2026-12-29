@@ -9,14 +9,18 @@
 
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex, InputState, Input } from "gpui-base";
-import { theme, run, hc, props, layout, machines, spaces, shared, setShared, updates, notify, openOverlay, closeOverlay, nextCommand, checking, window } from "herdr";
-import { machineRows, machineMenu, menuHeight, footerHeight, STATUS_WORD, FOOTER, confirmHeight } from "./model.js";
+import { theme, run, hc, exec, props, layout, machines, spaces, shared, setShared, updates, notify, openOverlay, closeOverlay, nextCommand, checking, window } from "herdr";
+import { machineRows, machineMenu, menuHeight, footerHeight, STATUS_WORD, FOOTER, confirmHeight, LOAD_SCRIPT, parseLoad, loadTip, HIGH, DISK_FULL } from "./model.js";
 
 const ACTION = "machines.action";
 const LIST = "machines.list";
 const FOOTER_ID = "sidebar-footer";
 // hc's machine list changes rarely; states also follow machines() at once.
 const POLL = 15000;
+// Each ready machine's CPU, memory and disk: { "": load, name: load }. The agents list's
+// Move to machine picker reads it too.
+const LOAD = "machines.load";
+const LOAD_EVERY = 30000;
 // The sidebar lists' icon and status slots (GRID.icon, GRID.status).
 const SLOT = 18;
 const ICON = (name) => (name === "log-in" || name === "refresh" ? `mods/machines/${name}.svg` : `mods/workspace-chrome/${name}.svg`);
@@ -48,6 +52,8 @@ export default class Machines extends View {
     if (checking()) return;
     cx.spawn(async (cx) => this.load(cx));
     cx.timer.every(POLL, (cx) => { if (window()?.visible !== false) cx.spawn(async (cx) => this.load(cx)); });
+    cx.spawn(async (cx) => this.measure(cx));
+    cx.timer.every(LOAD_EVERY, (cx) => { if (window()?.visible !== false) cx.spawn(async (cx) => this.measure(cx)); });
     cx.spawn(async (cx) => {
       for (;;) {
         const command = await nextCommand();
@@ -66,6 +72,32 @@ export default class Machines extends View {
       setShared(LIST, list);
       cx.notify();
     } catch { /* the last list stays */ }
+  }
+
+  // Every ready machine at once; one that doesn't answer drops out until it does.
+  async measure(cx) {
+    if (this.measuring) return;
+    this.measuring = true;
+    try {
+      const ready = rowsNow().filter((m) => m.status === "ready");
+      const loads = await Promise.all(ready.map(async (m) => {
+        const r = await exec("sh", ["-c", LOAD_SCRIPT], { on: m.name, timeout: 10000 }).catch(() => null);
+        return [m.name ?? "", r?.code === 0 ? parseLoad(r.stdout) : null];
+      }));
+      setShared(LOAD, Object.fromEntries(loads.filter(([, l]) => l && (l.cpu !== undefined || l.mem !== undefined))));
+      cx.notify();
+    } finally { this.measuring = false; }
+  }
+
+  // "CPU 12%  RAM 41%", orange above HIGH, plus the disk once it's nearly full.
+  loadView(t, m, load) {
+    const num = (label, value) => h_flex().gap(3)
+      .child(div().text_color(t.dim).child(label))
+      .child(div().text_color(value >= HIGH ? t.working : t.muted).child(`${value}%`));
+    return h_flex().id(`load-${m.name ?? "here"}`).flex_none().gap(7).text_size(11).tooltip(loadTip(m.label, load))
+      .when(load.cpu !== undefined, (el) => el.child(num("CPU", load.cpu)))
+      .when(load.mem !== undefined, (el) => el.child(num("RAM", load.mem)))
+      .when(load.disk >= DISK_FULL, (el) => el.child(num("Disk", load.disk)));
   }
 
   // --- Actions, in the footer copy ------------------------------------------
@@ -198,6 +230,7 @@ export default class Machines extends View {
     const t = theme();
     const collapsed = narrow();
     const rows = rowsNow();
+    const loads = shared(LOAD) ?? {};
     // The footer grows with the machines: its height lives in the layout.
     const want = footerHeight(rows.length, collapsed);
     const node = find(layout(), FOOTER_ID);
@@ -234,6 +267,7 @@ export default class Machines extends View {
             action: machineMenu(m).length ? () => this.openMenu(m) : null,
           })
             .when(!collapsed && Boolean(word), (el) => el.child(div().flex_none().text_size(11).text_color(t.dim).child(word)))
+            .when(!collapsed && !word && Boolean(loads[m.name ?? ""]), (el) => el.child(this.loadView(t, m, loads[m.name ?? ""])))
             .child(collapsed ? dot(m.status).absolute().top(5).right(6) : h_flex().w(SLOT).flex_none().justify_center().child(dot(m.status)));
         }))
         .child(row("machine-add", "plus", "Add machine", { dim: true, action: () => run("mod.open", { name: "machine-add" }) })))
