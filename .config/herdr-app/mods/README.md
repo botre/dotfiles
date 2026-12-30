@@ -1,6 +1,6 @@
 # Herdr mods
 
-Each mod's tests live in `.config/herdr-app/tests/herdr-<mod>.test.mjs`, and a large mod adds
+Most mods' tests live in `.config/herdr-app/tests/herdr-<mod>.test.mjs`, and a large mod adds
 `.config/herdr-app/tests/herdr-<mod>-<topic>.test.mjs` files. The Python scripts have
 `.config/herdr-app/tests/test_<script>.py`. Run tests from the repository root:
 
@@ -37,6 +37,7 @@ through the `herdr.context` terminal label. Shared agent instructions read it
 each turn. Each machine needs `hc`, Python 3, `scripts/herdr-context`, and those
 shared instructions. The helper verifies Codex's thread before it reads context
 or publishes labels. New and resumed Codex sessions use `herdr-codex`.
+Existing Codex processes keep their old routing until the user resumes them.
 
 `terminal-palette` caches the window's foreground and background on each connected
 machine. `herdr-codex` seeds those colors before Codex starts and adds `--no-daemon`.
@@ -49,7 +50,8 @@ colors they cached before the window attached.
 The `projects` sidebar replaces spaces in the `bjorn` layout. A project is a git
 remote, such as `github.com/owner/repo`. Create one with the sidebar's +: pick a
 folder in a repository with an `origin` remote, then add a name and an emoji or
-favicon URL. The same remote on any machine is the same project. The fixed Scratch
+favicon URL. The icon field searches emoji by name, or takes a favicon URL.
+The same remote on any machine is the same project. The fixed Scratch
 project holds everything else.
 
 A tab belongs to the project its terminals carry in a `project=<id>` label. Tabs
@@ -94,7 +96,7 @@ Each machine keeps the list in `~/.local/state/herdr/projects.json`. Every minut
 and after each change, the sidebar merges the files of all connected machines and
 writes the result back. The newest edit wins, and deletes stay as tombstones.
 Each machine also keeps its project folders in `project-dirs.json`, and caches
-favicons in `favicons/` beside it.
+favicons in the app folder's `data/projects/favicons/`.
 
 `projects/membership.js` decides which tab belongs where. The tab bar and the
 agents list carry identical copies as `projects.js`, since a mod can't import
@@ -126,6 +128,23 @@ reach. A click on another machine opens its menu: Log in (in a terminal here, si
 asks for a password or code), Update herdr-core, Rename and Forget.
 The footer resizes its layout block to fit its rows.
 
+## Move to machine
+
+Right-click an agent and pick Move to machine to carry it to another connected
+machine. Only an idle or done agent moves; a working or blocked one gets a toast
+and stays. The move commits every change as "WIP: moved to <machine>" (files over
+20 MB stay behind) and pushes the branch without force. On the target it checks
+the branch out in `~/.herdr/worktrees/<owner>/<repo>/<branch>`, from the
+project's folder there or a clone in `~/.herdr/repos/<owner>/<repo>`. It copies
+the Claude Code or Codex conversation with the old checkout's paths rewritten and
+resumes it in a new tab with the same project. The source pane closes last, so a
+failed step leaves the agent running where it was. `agent-list/move.js` holds the
+plan and the steps.
+
+Fork, below Reference in the same menu, copies the agent's conversation into a new
+tab beside it, titled "<name> (fork)". It reads the saved session, so a working agent
+forks too.
+
 ## Releases
 
 The AUR build has Herdr's own updater turned off, so `releases` watches GitHub instead.
@@ -133,6 +152,20 @@ Once an hour, while the window is visible, it reads the tags of `herdr-app` and
 `herdr-core` and compares them with the running app and `hc --version`. With nothing
 new, its block at the right end of the status bar takes no room. A newer tag shows a
 chip such as "Herdr 0.1.22 ↑", and a click opens that tag's page on GitHub.
+
+## Quota
+
+`quota` shows Claude Code and Codex plan usage in the status bar: one limit window per
+provider, coloured by pace, with a tick for how far the window has run. A hover shows every
+window, and a click on one puts it in the bar. It reads each CLI's own OAuth token every five
+minutes and never refreshes or writes one.
+
+## Checks
+
+`status` shows the pull request of the branch in view, with its checks and review state,
+and a click opens it. The agents list marks an agent with a red ✗ when its own checkout's
+pull request has a failed check. Both ask `gh` every five minutes, or every minute while
+checks run.
 
 ## Sessions
 
@@ -163,6 +196,7 @@ Names follow one order in agent rows, helper names and tab titles: Claude Code's
 `/rename` name, the agent's `session.title` label, the recap's title, then the
 goal and the terminal title. `tab-titles` reads recap titles from the agent list's
 shared observations and never renames a tab the person named.
+Clear a name to restore automatic titles. Temporary status titles such as "Action Required" are rejected.
 
 Recaps are always on. Each sends a short excerpt to the
 smallest model of the session's provider: Claude Haiku or Codex's `gpt-6-luna`.
@@ -176,22 +210,5 @@ one session. Each request has a two-minute timeout. Recaps stay in a private cac
 on the session's machine. Unsupported or ambiguous sessions show unavailable
 freshness instead of guessed summaries.
 
-Right-click an agent and pick Move to machine to carry it to another connected
-machine. Only an idle or done agent moves; a working or blocked one gets a toast
-and stays. The move commits every change as "WIP: moved to <machine>" (files over
-20 MB stay behind) and pushes the branch without force. On the target it checks
-the branch out in `~/.herdr/worktrees/<owner>/<repo>/<branch>`, from the
-project's folder there or a clone in `~/.herdr/repos/<owner>/<repo>`. It copies
-the Claude Code or Codex conversation with the old checkout's paths rewritten and
-resumes it in a new tab with the same project. The source pane closes last, so a
-failed step leaves the agent running where it was. `agent-list/move.js` holds the
-plan and the steps.
-
 Session length uses the foreground process age from `ps` and includes idle time.
-The bottom bar leaves out a time it doesn't know. Existing Codex processes keep
-their old routing until the user resumes them.
-
-Manual tab names take precedence. Clear a name to restore automatic titles.
-Temporary status titles such as "Action Required" are rejected.
-
-Quota details open on hover.
+The bottom bar leaves out a time it doesn't know.
